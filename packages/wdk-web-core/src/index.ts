@@ -20,3 +20,16 @@ export {
   type SeedSource,
   type SignerToHost,
 } from './protocol/index.js'
+
+export {
+  WdkWebError,
+  createWdkWeb,
+  type CreatedWallet,
+  type ExecuteResult,
+  type ReadyInfo,
+  type SeedInput,
+  type SignedMessage,
+  type WdkWeb,
+  type WdkWebErrorCode,
+  type WdkWebOptions,
+} from './client/index.js'

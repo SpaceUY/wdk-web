@@ -47,6 +47,11 @@ export function createDefaultPresenter(options: {
       },
     ]
     if (gas.mode === 'token') {
+      // The fee is shown in the asset's symbol and scale: refuse when the
+      // paymaster charges anything else, or the amount would be mislabelled.
+      if (gas.paymasterToken.toLowerCase() !== asset.address.toLowerCase()) {
+        throw new RangeError('gas token is not the configured asset')
+      }
       rows.push({
         label: m.maxFee,
         value: `${formatAmount(gas.maxFee, asset.decimals, locale.tag)} ${asset.symbol}`,
@@ -133,6 +138,13 @@ function counted(count: bigint, tag: string, forms: PluralForms): string {
   return `${formatAmount(count, 0, tag)} ${forms[category] ?? forms.other}`
 }
 
+// Only for titles; the full address always sits in a row.
+function shortAddress(address: string): string {
+  return /^0x[0-9a-fA-F]{40}$/.test(address)
+    ? `${address.slice(0, 6)}…${address.slice(-4)}`
+    : address
+}
+
 function shortHost(origin: string): string {
   try {
     return new URL(origin).host || origin
@@ -180,11 +192,18 @@ function describeCall(
       case 'erc20.approve':
         return isAsset(decoded.target, asset)
           ? {
-              title: m.describe.allowAsset(money(decoded.amount)),
+              title: m.describe.allowAsset(
+                shortAddress(decoded.spender),
+                money(decoded.amount)
+              ),
               rows: [row(labels.spender, decoded.spender)],
             }
           : {
-              title: m.describe.allowOther(decoded.amount, tag),
+              title: m.describe.allowOther(
+                shortAddress(decoded.spender),
+                decoded.amount,
+                tag
+              ),
               rows: [
                 row(labels.token, decoded.target),
                 row(labels.spender, decoded.spender),
@@ -192,8 +211,11 @@ function describeCall(
             }
       case 'erc4626.deposit':
         return {
-          title: m.describe.deposit(money(decoded.assets)),
+          // The decoder cannot know which token the vault takes: the amount
+          // stays in raw units, never in the configured asset.
+          title: m.describe.deposit(decoded.assets, tag),
           rows: [
+            row(labels.amount, m.rawUnits(decoded.assets, tag)),
             row(labels.vault, decoded.target),
             row(labels.receiver, decoded.receiver),
           ],
@@ -252,15 +274,16 @@ type Messages = {
     owner: string
     controller: string
     shares: string
+    amount: string
     nativeValue: string
   }
   rawUnits: (count: bigint, tag: string) => string
   describe: {
     sendAsset: (money: string) => string
     sendOther: (rawAmount: bigint, tag: string) => string
-    allowAsset: (money: string) => string
-    allowOther: (rawAmount: bigint, tag: string) => string
-    deposit: (money: string) => string
+    allowAsset: (spender: string, money: string) => string
+    allowOther: (spender: string, rawAmount: bigint, tag: string) => string
+    deposit: (rawAmount: bigint, tag: string) => string
     redeem: (shares: bigint, tag: string) => string
     requestRedeem: (shares: bigint, tag: string) => string
   }
@@ -307,6 +330,7 @@ const en: Messages = {
     owner: 'Owner',
     controller: 'Controller',
     shares: 'Shares',
+    amount: 'Amount',
     nativeValue: 'Native value (wei)',
   },
   rawUnits: (count, tag) => counted(count, tag, EN_UNITS),
@@ -314,10 +338,11 @@ const en: Messages = {
     sendAsset: (money) => `Send ${money}`,
     sendOther: (rawAmount, tag) =>
       `Send ${counted(rawAmount, tag, EN_UNITS)} of another token`,
-    allowAsset: (money) => `Allow vault to use ${money}`,
-    allowOther: (rawAmount, tag) =>
-      `Allow vault to use ${counted(rawAmount, tag, EN_UNITS)} of another token`,
-    deposit: (money) => `Deposit ${money}`,
+    allowAsset: (spender, money) => `Allow ${spender} to use ${money}`,
+    allowOther: (spender, rawAmount, tag) =>
+      `Allow ${spender} to use ${counted(rawAmount, tag, EN_UNITS)} of another token`,
+    deposit: (rawAmount, tag) =>
+      `Deposit ${counted(rawAmount, tag, EN_UNITS)} of the vault's asset`,
     redeem: (shares, tag) => `Withdraw ${counted(shares, tag, EN_SHARES)}`,
     requestRedeem: (shares, tag) =>
       `Request withdrawal of ${counted(shares, tag, EN_SHARES)}`,
@@ -342,6 +367,7 @@ const es: Messages = {
     owner: 'Propietario',
     controller: 'Controlador',
     shares: 'Participaciones',
+    amount: 'Cantidad',
     nativeValue: 'Valor nativo (wei)',
   },
   rawUnits: (count, tag) => counted(count, tag, ES_UNITS),
@@ -349,10 +375,11 @@ const es: Messages = {
     sendAsset: (money) => `Enviar ${money}`,
     sendOther: (rawAmount, tag) =>
       `Enviar ${counted(rawAmount, tag, ES_UNITS)} de otro token`,
-    allowAsset: (money) => `Permitir que la bóveda use ${money}`,
-    allowOther: (rawAmount, tag) =>
-      `Permitir que la bóveda use ${counted(rawAmount, tag, ES_UNITS)} de otro token`,
-    deposit: (money) => `Depositar ${money}`,
+    allowAsset: (spender, money) => `Permitir que ${spender} use ${money}`,
+    allowOther: (spender, rawAmount, tag) =>
+      `Permitir que ${spender} use ${counted(rawAmount, tag, ES_UNITS)} de otro token`,
+    deposit: (rawAmount, tag) =>
+      `Depositar ${counted(rawAmount, tag, ES_UNITS)} del activo de la bóveda`,
     redeem: (shares, tag) =>
       `Retirar ${counted(shares, tag, ES_SHARES)} de la bóveda`,
     requestRedeem: (shares, tag) =>
@@ -378,6 +405,7 @@ const pt: Messages = {
     owner: 'Proprietário',
     controller: 'Controlador',
     shares: 'Cotas',
+    amount: 'Quantidade',
     nativeValue: 'Valor nativo (wei)',
   },
   rawUnits: (count, tag) => counted(count, tag, PT_UNITS),
@@ -385,10 +413,11 @@ const pt: Messages = {
     sendAsset: (money) => `Enviar ${money}`,
     sendOther: (rawAmount, tag) =>
       `Enviar ${counted(rawAmount, tag, PT_UNITS)} de outro token`,
-    allowAsset: (money) => `Permitir que o cofre use ${money}`,
-    allowOther: (rawAmount, tag) =>
-      `Permitir que o cofre use ${counted(rawAmount, tag, PT_UNITS)} de outro token`,
-    deposit: (money) => `Depositar ${money}`,
+    allowAsset: (spender, money) => `Permitir que ${spender} use ${money}`,
+    allowOther: (spender, rawAmount, tag) =>
+      `Permitir que ${spender} use ${counted(rawAmount, tag, PT_UNITS)} de outro token`,
+    deposit: (rawAmount, tag) =>
+      `Depositar ${counted(rawAmount, tag, PT_UNITS)} do ativo do cofre`,
     redeem: (shares, tag) =>
       `Resgatar ${counted(shares, tag, PT_SHARES)} do cofre`,
     requestRedeem: (shares, tag) =>

@@ -12,6 +12,7 @@ const OTHER = `0x${'bb'.repeat(20)}`
 const ASSET = `0x${'11'.repeat(20)}`
 const NOT_ASSET = `0x${'44'.repeat(20)}`
 const VAULT = `0x${'33'.repeat(20)}`
+const SHORT_VAULT = '0x3333…3333'
 const HOST = 'https://app.example.test:8443'
 
 const EN: ResolvedLocale = { language: 'en', tag: 'en-US' }
@@ -107,8 +108,8 @@ describe('default presenter', () => {
     ])
     expect(view.rows.at(-1)).toEqual({ label: 'Calls', value: '5' })
     expect(view.operations.map((o) => o.title)).toEqual([
-      'Allow vault to use 2 USDX',
-      'Deposit 2 USDX',
+      `Allow ${SHORT_VAULT} to use 2 USDX`,
+      "Deposit 2,000,000 raw units of the vault's asset",
       'Send 1.5 USDX',
       'Withdraw 7 vault shares',
       'Request withdrawal of 9 vault shares',
@@ -127,6 +128,7 @@ describe('default presenter', () => {
       [{ label: 'To', value: OTHER }],
       [{ label: 'Spender', value: VAULT }],
       [
+        { label: 'Amount', value: '1 raw unit' },
         { label: 'Vault', value: VAULT },
         { label: 'Receiver', value: OTHER },
       ],
@@ -158,7 +160,7 @@ describe('default presenter', () => {
       ],
     })
     expect(view.operations[1]?.title).toBe(
-      'Allow vault to use 1 raw unit of another token'
+      `Allow ${SHORT_VAULT} to use 1 raw unit of another token`
     )
     expect(allText(view)).not.toContain('USDX')
   })
@@ -222,6 +224,80 @@ describe('default presenter', () => {
     })
   })
 
+  it('refuses token gas when the paymaster token is not the configured asset', async () => {
+    const calls = [transfer(ASSET, OTHER, 1n)]
+    await expect(
+      present(calls, {
+        gas: {
+          mode: 'token',
+          paymasterAddress: OTHER,
+          paymasterToken: NOT_ASSET,
+          maxFee: 250_000n,
+        },
+      })
+    ).rejects.toThrow(RangeError)
+  })
+
+  it('compares the paymaster token and the asset ignoring case', async () => {
+    const mixed = createDefaultPresenter({
+      asset: { address: `0x${'AB'.repeat(20)}`, symbol: 'USDX', decimals: 6 },
+    })
+    const view = await mixed({
+      calls: [],
+      safeAddress: SAFE,
+      chainId: 1,
+      locale: EN,
+      hostOrigin: HOST,
+      gas: {
+        mode: 'token',
+        paymasterAddress: OTHER,
+        paymasterToken: `0x${'aB'.repeat(20)}`,
+        maxFee: 250_000n,
+      },
+    })
+    expect(view.rows.at(-1)).toEqual({
+      label: 'Max network fee',
+      value: '0.25 USDX',
+    })
+  })
+
+  it('does not check the paymaster token when gas is sponsored', async () => {
+    const view = await present([transfer(ASSET, OTHER, 1n)], {
+      gas: { mode: 'sponsored' },
+    })
+    expect(view.rows.map((r) => r.label)).not.toContain('Max network fee')
+  })
+
+  it('names the spender of an approval neutrally, never as a vault', async () => {
+    const asset = await present([approve(ASSET, OTHER, 1_000_000n)])
+    expect(asset.operations[0]?.title).toBe('Allow 0xbbbb…bbbb to use 1 USDX')
+    const other = await present([approve(NOT_ASSET, OTHER, 1n)])
+    expect(other.operations[0]?.title).toBe(
+      'Allow 0xbbbb…bbbb to use 1 raw unit of another token'
+    )
+    for (const locale of [EN, ES, PT]) {
+      const view = await present([approve(ASSET, OTHER, 1n)], { locale })
+      expect(view.operations[0]?.title.toLowerCase()).not.toMatch(
+        /vault|bóveda|cofre/
+      )
+    }
+  })
+
+  it('does not call a vault deposit amount the configured asset', async () => {
+    for (const locale of [EN, ES, PT]) {
+      const view = await present([deposit(VAULT, 2_500_000n, SAFE)], {
+        locale,
+      })
+      expect(allText(view)).not.toContain('USDX')
+      expect(view.operations[0]?.rows[0]?.value).not.toBe('')
+    }
+    const view = await present([deposit(VAULT, 2_500_000n, SAFE)])
+    expect(view.operations[0]?.rows[0]).toEqual({
+      label: 'Amount',
+      value: '2,500,000 raw units',
+    })
+  })
+
   it('never puts gas configuration beyond the fee into the view', async () => {
     const view = await present([transfer(ASSET, OTHER, 1n)], {
       gas: {
@@ -246,12 +322,16 @@ describe('default presenter', () => {
     expect(es.title).toBe('Confirma la transacción')
     expect(es.rows[0]?.label).toBe('Solicitado por')
     expect(es.rows.at(-1)?.label).toBe('Comisión de red máxima')
-    expect(es.operations[0]?.title).toBe('Depositar 2,5 USDX')
+    expect(es.operations[0]?.title).toBe(
+      'Depositar 2.500.000 unidades base del activo de la bóveda'
+    )
     expect(es.operations[1]?.title).toBe('Retirar 1 participación de la bóveda')
     const pt = await present(calls, { locale: PT, gas })
     expect(pt.title).toBe('Confirme a transação')
     expect(pt.rows.at(-1)?.label).toBe('Taxa de rede máxima')
-    expect(pt.operations[0]?.title).toBe('Depositar 2,5 USDX')
+    expect(pt.operations[0]?.title).toBe(
+      'Depositar 2.500.000 unidades base do ativo do cofre'
+    )
     expect(pt.operations[1]?.title).toBe('Resgatar 1 cota do cofre')
   })
 

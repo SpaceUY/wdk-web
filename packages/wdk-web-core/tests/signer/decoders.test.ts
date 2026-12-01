@@ -132,6 +132,14 @@ describe.each(cases)('$name decoder', (c) => {
     }
   })
 
+  it('returns null when only the last nibble of the address padding is dirty', () => {
+    for (const index of c.addressWordIndexes) {
+      const dirty = [...c.words]
+      dirty[index] = `${'0'.repeat(23)}1${dirty[index]!.slice(24)}`
+      expect(c.decoder(build(c.selector, dirty))).toBeNull()
+    }
+  })
+
   it('returns null for non-hex calldata after the selector', () => {
     const call = build(c.selector, c.words)
     expect(c.decoder({ ...call, data: `${call.data.slice(0, -1)}g` })).toBeNull()

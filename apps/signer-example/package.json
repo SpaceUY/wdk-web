@@ -1,0 +1,26 @@
+{
+  "name": "signer-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port ${SIGNER_PORT:-5174} --strictPort",
+    "build": "VITE_WDK_SEED_NAMESPACE=${VITE_WDK_SEED_NAMESPACE:-example-wdk} vite build",
+    "preview": "vite preview --port ${SIGNER_PORT:-5174} --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@spaceuy/wdk-web-core": "workspace:*",
+    "@spaceuy/wdk-web-passkey": "workspace:*",
+    "@spaceuy/wdk-backup-http": "workspace:*",
+    "buffer": "6.0.3"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vite": "8.4.0",
+    "vitest": "^5.1.2",
+    "jsdom": "31.0.1"
+  }
+}

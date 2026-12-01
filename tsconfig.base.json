@@ -3,12 +3,18 @@
     "target": "ES2022",
     "module": "ESNext",
     "moduleResolution": "Bundler",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
-    "types": ["vite/client", "node"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "strict": true,
     "isolatedModules": true,
     "skipLibCheck": true,
-    "noEmit": true
-  },
-  "include": ["src", "signer", "build", "test", "vite.signer.config.ts"]
+    "noEmit": true,
+    "verbatimModuleSyntax": false,
+    "customConditions": [
+      "source"
+    ]
+  }
 }

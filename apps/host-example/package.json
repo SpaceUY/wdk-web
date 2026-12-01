@@ -1,0 +1,22 @@
+{
+  "name": "host-example",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port ${HOST_PORT:-5173} --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port ${HOST_PORT:-5173} --strictPort",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@spaceuy/wdk-web-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vite": "8.4.0",
+    "vitest": "^5.1.2",
+    "jsdom": "31.0.1"
+  }
+}

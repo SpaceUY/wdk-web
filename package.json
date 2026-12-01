@@ -1,37 +1,26 @@
 {
-  "name": "wdk-web",
-  "version": "0.1.0",
+  "name": "wdk-web-workspace",
   "private": true,
-  "description": "Tether's WDK on the web: a passkey-secured signer page served on its own origin, plus a dependency-free SDK the site imports. The seed is random and stored only encrypted with the user's passkey.",
-  "license": "Apache-2.0",
   "type": "module",
-  "sideEffects": false,
-  "exports": {
-    ".": {
-      "types": "./dist/sdk/index.d.ts",
-      "import": "./dist/sdk/index.js"
-    }
-  },
-  "files": [
-    "dist/sdk"
-  ],
+  "license": "Apache-2.0",
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
-    "dev:signer": "vite --config vite.signer.config.ts",
-    "build:signer": "vite build --config vite.signer.config.ts",
-    "preview:signer": "vite preview --config vite.signer.config.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "e2e": "pnpm --filter e2e e2e",
+    "dev:signer": "pnpm --filter signer-example dev",
+    "dev:host": "pnpm --filter host-example dev",
+    "check:agnostic": "bash scripts/check-agnostic.sh"
   },
   "devDependencies": {
-    "@tetherto/wdk": "1.0.0-beta.12",
-    "@tetherto/wdk-wallet-evm": "1.0.0-beta.8",
-    "@tetherto/wdk-wallet-evm-erc-4337": "1.0.0-beta.5",
-    "@types/node": "^24.0.0",
-    "buffer": "6.0.3",
-    "typescript": "~5.9.3",
-    "vite": "^7.1.9",
-    "vitest": "^5.0.0"
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.6.11",
+    "eslint": "^10.16.0",
+    "globals": "^17.14.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
   },
   "packageManager": "pnpm@11.1.2"
 }

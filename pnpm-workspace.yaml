@@ -1,2 +1,8 @@
+packages:
+  - 'packages/*'
+  - 'apps/*'
+
+minimumReleaseAge: 2880
+
 allowBuilds:
-  esbuild: true
+  esbuild: false # prebuilt binary in the platform package

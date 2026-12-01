@@ -33,10 +33,22 @@ function securityHeadersPlugin(input: HeaderInput, hasAasa: boolean): Plugin {
     generateBundle() {
       this.emitFile({ type: 'asset', fileName: '_headers', source: headersFile(input, { appleAppSiteAssociation: hasAasa }) })
     },
+  }
+}
+
+// `vite preview` resolves its config with the `serve` command, so Vite drops any plugin marked
+// `apply: 'build'` there. This hook lives in a plugin with no `apply`, and Vite only calls it for
+// preview. It also gives the extensionless Apple file its JSON content type (static serving has none).
+function previewPlugin(input: HeaderInput, hasAasa: boolean): Plugin {
+  return {
+    name: 'wdk-signer-preview-headers',
     configurePreviewServer(server) {
       const headers = securityHeaders(input)
-      server.middlewares.use((_req, res, next) => {
+      server.middlewares.use((req, res, next) => {
         for (const [name, value] of Object.entries(headers)) res.setHeader(name, value)
+        if (hasAasa && req.url?.split('?')[0] === '/.well-known/apple-app-site-association') {
+          res.setHeader('Content-Type', 'application/json')
+        }
         next()
       })
     },
@@ -45,10 +57,11 @@ function securityHeadersPlugin(input: HeaderInput, hasAasa: boolean): Plugin {
 
 /**
  * Vite plugins for the signer app: CSP and security headers on build and preview, and the Apple
- * app-site-association file when `appleAppIds` (Team ID + bundle id, e.g. `ABCDE12345.com.example.app`)
+ * app-site-association file (dev, build and preview) when `appleAppIds` (Team ID + bundle id, e.g. `ABCDE12345.com.example.app`)
  * is not empty.
  */
 export function wdkSignerSecurity(options: HeaderInput & { appleAppIds?: string[] }): Plugin[] {
   const { appleAppIds = [], ...input } = options
-  return [...(appleAppIds.length > 0 ? [appleAppSiteAssociation(appleAppIds)] : []), securityHeadersPlugin(input, appleAppIds.length > 0)]
+  const hasAasa = appleAppIds.length > 0
+  return [...(hasAasa ? [appleAppSiteAssociation(appleAppIds)] : []), securityHeadersPlugin(input, hasAasa), previewPlugin(input, hasAasa)]
 }

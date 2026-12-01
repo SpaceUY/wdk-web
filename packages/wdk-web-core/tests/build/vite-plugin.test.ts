@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
-import type { Plugin } from 'vite'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { preview, type Plugin, type PreviewServer } from 'vite'
 import { wdkSignerSecurity } from '../../src/build/vite-plugin'
 import { headersFile, metaCsp, securityHeaders } from '../../src/build/security-headers'
 
@@ -45,16 +48,6 @@ describe('wdkSignerSecurity: security headers plugin', () => {
     const p = find(wdkSignerSecurity({ ...input, appleAppIds: ['TEAM.com.example.app'] }), 'wdk-signer-security-headers')
     expect(emitted(p)[0]!.source).toContain('/.well-known/apple-app-site-association\n  Content-Type: application/json\n')
   })
-
-  it('sets the security headers on the preview server', () => {
-    const headers: Record<string, string> = {}
-    const use = vi.fn((fn: (req: unknown, res: { setHeader: (k: string, v: string) => void }, next: () => void) => void) => {
-      fn({}, { setHeader: (k, v) => (headers[k] = v) }, () => {})
-    })
-    hook(plugin.configurePreviewServer)({ middlewares: { use } })
-    expect(use).toHaveBeenCalledOnce()
-    expect(headers).toEqual(securityHeaders(input))
-  })
 })
 
 describe('wdkSignerSecurity: apple-app-site-association plugin', () => {
@@ -86,6 +79,64 @@ describe('wdkSignerSecurity: apple-app-site-association plugin', () => {
     expect(path).toBe('/.well-known/apple-app-site-association')
     expect(headers['Content-Type']).toBe('application/json')
     expect(JSON.parse(body)).toEqual({ webcredentials: { apps: appIds } })
+  })
+})
+
+describe('wdkSignerSecurity: preview', () => {
+  it('keeps the preview and dev-server hooks out of any plugin that Vite drops for the serve command', () => {
+    // `vite preview` and `vite` both resolve their config with the `serve` command.
+    for (const p of wdkSignerSecurity({ ...input, appleAppIds: ['TEAM.com.example.app'] })) {
+      if (!p.configurePreviewServer && !p.configureServer) continue
+      const apply = p.apply
+      expect(apply === undefined || apply === 'serve' || (typeof apply === 'function' && apply({}, { command: 'serve', mode: 'production', isPreview: true }))).toBe(true)
+    }
+  })
+})
+
+describe('wdkSignerSecurity: through vite preview', () => {
+  let dir: string
+  let server: PreviewServer
+  let base: string
+
+  beforeAll(async () => {
+    dir = mkdtempSync(join(tmpdir(), 'wdk-preview-'))
+    mkdirSync(join(dir, 'dist', '.well-known'), { recursive: true })
+    writeFileSync(join(dir, 'dist', 'index.html'), '<!doctype html><html><head></head><body>signer</body></html>')
+    // What the build emits for this app id list (the file itself is covered by the generateBundle test).
+    writeFileSync(join(dir, 'dist', '.well-known', 'apple-app-site-association'), JSON.stringify({ webcredentials: { apps: ['TEAM.com.example.app'] } }))
+    server = await preview({
+      root: dir,
+      configFile: false,
+      logLevel: 'silent',
+      plugins: wdkSignerSecurity({ ...input, appleAppIds: ['TEAM.com.example.app'] }),
+      build: { outDir: 'dist' },
+      preview: { host: '127.0.0.1', port: Number(process.env.SIGNER_PORT ?? 0) },
+    })
+    const addr = server.httpServer.address()
+    if (!addr || typeof addr === 'string') throw new Error('preview server has no address')
+    base = `http://127.0.0.1:${addr.port}`
+  })
+
+  afterAll(async () => {
+    await server?.close()
+    if (dir) rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('sends every security header, including frame-ancestors', async () => {
+    const res = await fetch(`${base}/`)
+    expect(res.status).toBe(200)
+    for (const [name, value] of Object.entries(securityHeaders(input))) expect(res.headers.get(name)).toBe(value)
+    expect(res.headers.get('Content-Security-Policy')).toMatch(/; frame-ancestors https:\/\/app\.example\.com$/)
+    expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
+    expect(res.headers.get('Referrer-Policy')).toBe('no-referrer')
+    expect(res.headers.get('Permissions-Policy')).toContain('camera=()')
+  })
+
+  it('serves the apple-app-site-association file as JSON', async () => {
+    const res = await fetch(`${base}/.well-known/apple-app-site-association`)
+    expect(res.status).toBe(200)
+    expect(res.headers.get('Content-Type')).toBe('application/json')
+    expect(await res.json()).toEqual({ webcredentials: { apps: ['TEAM.com.example.app'] } })
   })
 })
 

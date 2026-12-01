@@ -1,3 +1,4 @@
+import { IDBFactory } from 'fake-indexeddb'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   InvalidSeedFormatError,
@@ -8,128 +9,28 @@ const ENCRYPTED =
   'v1.AQIDBAUGBwgJCgsM.EvjBVYlGXOUC-sRrt198NNAU9NNoDCgQU4SaGQU4AXHNfIB-zY5AWjmwycC8qGlEtqEvFt1ucHDGtS1uTXgr0On3BJW-AzLdjqWoHKHMuqCTFM8tAncb3g'
 const ADDRESS = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01'
 
-// jsdom has no IndexedDB and no fake is installed in this workspace, so the tests run against the
-// small in-memory stand-in below. It follows the IndexedDB event order the store relies on:
-// open → upgradeneeded (new database only) → success; requests resolve before the transaction
-// completes; a readonly transaction refuses writes; values are stored as structured clones.
-type Handler = (() => void) | null
-
-class FakeRequest<T> {
-  result = undefined as T
-  error: DOMException | null = null
-  onsuccess: Handler = null
-  onerror: Handler = null
-  onupgradeneeded: Handler = null
-}
-
-type Records = Map<string, unknown>
-type Database = { version: number; stores: Map<string, Records> }
-
-class FakeTransaction {
-  oncomplete: Handler = null
-  onerror: Handler = null
-  onabort: Handler = null
-  error: DOMException | null = null
-  private readonly queue: (() => void)[] = []
-
-  constructor(
-    private readonly records: Records,
-    private readonly mode: IDBTransactionMode
-  ) {
-    // Like IndexedDB, the transaction stays active while callers that awaited a request (a
-    // microtask away) place the next one, and completes once nothing is pending.
-    setTimeout(async () => {
-      while (this.queue.length > 0) {
-        this.queue.shift()?.()
-        for (let tick = 0; tick < 10; tick++) await Promise.resolve()
-      }
-      this.oncomplete?.()
-    })
-  }
-
-  objectStore() {
-    const request = <T>(run: () => T) => {
-      const req = new FakeRequest<T>()
-      this.queue.push(() => {
-        req.result = run()
-        req.onsuccess?.()
-      })
-      return req
-    }
-    const write = () => {
-      if (this.mode !== 'readwrite')
-        throw new DOMException('read only', 'ReadOnlyError')
-    }
-    const records = this.records
-    return {
-      get: (key: string) => request(() => structuredClone(records.get(key))),
-      getAll: () =>
-        request(() => [...records.values()].map((v) => structuredClone(v))),
-      getAllKeys: () => request(() => [...records.keys()]),
-      put: (value: unknown, key: string) => {
-        write()
-        return request(() => {
-          records.set(key, structuredClone(value))
-          return key
-        })
-      },
-      delete: (key: string) => {
-        write()
-        return request(() => {
-          records.delete(key)
-          return undefined
-        })
-      },
-    }
-  }
-}
-
-class FakeIndexedDb {
-  readonly databases = new Map<string, Database>()
-  openConnections = 0
-
-  open(name: string, version = 1) {
-    const request = new FakeRequest<unknown>()
-    setTimeout(() => {
-      let database = this.databases.get(name)
-      const upgrade = !database || database.version < version
-      if (!database) {
-        database = { version, stores: new Map() }
-        this.databases.set(name, database)
-      }
-      database.version = Math.max(database.version, version)
-      const stores = database.stores
-      this.openConnections++
-      request.result = {
-        createObjectStore: (store: string) => stores.set(store, new Map()),
-        transaction: (store: string, mode: IDBTransactionMode = 'readonly') => {
-          const records = stores.get(store)
-          if (!records) throw new DOMException(store, 'NotFoundError')
-          return new FakeTransaction(records, mode)
-        },
-        close: () => {
-          this.openConnections--
-        },
-      }
-      if (upgrade) request.onupgradeneeded?.()
-      request.onsuccess?.()
-    })
-    return request
-  }
-}
-
-let fake: FakeIndexedDb
 let counter = 0
 const freshStore = () =>
   createIndexedDbSeedStore({ dbName: `test-db-${counter++}` })
 
+// jsdom has no IndexedDB: every test gets a fresh, empty fake-indexeddb factory.
 beforeEach(() => {
-  fake = new FakeIndexedDb()
-  vi.stubGlobal('indexedDB', fake)
+  vi.stubGlobal('indexedDB', new IDBFactory())
 })
 
-afterEach(() => {
-  expect(fake.openConnections).toBe(0)
+// Deleting each database is blocked while a connection is still open, so this also checks that the
+// store closes every connection it opens.
+afterEach(async () => {
+  for (const { name } of await indexedDB.databases()) {
+    if (!name) continue
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.deleteDatabase(name)
+      request.onsuccess = () => resolve()
+      request.onerror = () => reject(request.error)
+      request.onblocked = () =>
+        reject(new Error(`database ${name} still has an open connection`))
+    })
+  }
   vi.unstubAllGlobals()
 })
 
@@ -200,9 +101,20 @@ describe('createIndexedDbSeedStore', () => {
     await expect(store.get(ADDRESS)).resolves.toBeNull()
   })
 
+  it('a value survives closing and reopening the store with the same dbName', async () => {
+    const dbName = `test-db-${counter++}`
+    await createIndexedDbSeedStore({ dbName }).put(ADDRESS, ENCRYPTED)
+    const reopened = createIndexedDbSeedStore({ dbName })
+    await expect(reopened.get(ADDRESS)).resolves.toBe(ENCRYPTED)
+    await expect(
+      createIndexedDbSeedStore({ dbName: `test-db-${counter++}` }).get(ADDRESS)
+    ).resolves.toBeNull()
+  })
+
   it('uses its default database name', async () => {
     await createIndexedDbSeedStore().put(ADDRESS, ENCRYPTED)
-    expect([...fake.databases.keys()]).toEqual(['wdk-web-secure-storage'])
+    const names = (await indexedDB.databases()).map(({ name }) => name)
+    expect(names).toEqual(['wdk-web-secure-storage'])
   })
 
   it('stores only the encrypted string under the lowercase address', async () => {

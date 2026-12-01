@@ -23,8 +23,8 @@
     "test": "vitest run",
     "build": "tsc -p tsconfig.build.json"
   },
-  "dependencies": {},
   "devDependencies": {
+    "fake-indexeddb": "6.2.8",
     "jsdom": "31.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

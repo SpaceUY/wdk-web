@@ -7,7 +7,8 @@ import { decryptSeed, encryptSeed, prfSalt, type SeedFormat } from './seed-forma
 
 /**
  * Creates the passkey with the format's PRF salt, then generates the mnemonic and encrypts it.
- * When the browser returns no PRF output at creation (Chrome), the passkey is asked once more.
+ * When the browser returns no PRF output at creation (Chrome), the passkey is asked once more,
+ * bound to the credential just created so the user cannot pick another passkey for this rp id.
  * `generate` runs only after the passkey is ready, so a cancelled prompt creates nothing.
  */
 export async function createMnemonic(input: {
@@ -25,7 +26,12 @@ export async function createMnemonic(input: {
     salt,
   })
   const prfOutput =
-    created.prfOutputAtCreate ?? (await getPrfOutput({ rpId: input.rpId, salt }))
+    created.prfOutputAtCreate ??
+    (await getPrfOutput({
+      rpId: input.rpId,
+      salt,
+      credentialId: created.credentialId,
+    }))
   try {
     const mnemonic = input.generate()
     const encryptedSeed = await encryptSeed(mnemonic, prfOutput, input.format)

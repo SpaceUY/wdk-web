@@ -12,6 +12,7 @@ type PrfResults = {
 }
 
 const prfBytes = Uint8Array.from({ length: 32 }, (_, i) => i)
+const credentialIdBytes = Uint8Array.from({ length: 16 }, (_, i) => 200 + i)
 const salt = Uint8Array.from({ length: 32 }, (_, i) => 100 + i)
 const CREATE_INPUT = {
   rpId: 'signer.test',
@@ -20,8 +21,20 @@ const CREATE_INPUT = {
   salt,
 }
 
-function credential(prf: PrfResults | undefined): unknown {
-  return { getClientExtensionResults: () => (prf === undefined ? {} : { prf }) }
+function credential(
+  prf: PrfResults | undefined,
+  rawId: ArrayBuffer | null = credentialIdBytes.slice().buffer
+): unknown {
+  return {
+    ...(rawId === null ? {} : { rawId }),
+    getClientExtensionResults: () => (prf === undefined ? {} : { prf }),
+  }
+}
+
+function detachedBuffer(length: number): ArrayBuffer {
+  const buffer = new ArrayBuffer(length)
+  structuredClone(buffer, { transfer: [buffer] })
+  return buffer
 }
 
 function stubCredentials(overrides: {
@@ -183,6 +196,116 @@ describe('createPasskey', () => {
       code: 'unsupported',
     })
   })
+
+  it('returns a copy of the credential id', async () => {
+    const rawId = credentialIdBytes.slice().buffer
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(credential({ enabled: true }, rawId)),
+    })
+    const result = await createPasskey(CREATE_INPUT)
+    expect(bytesOf(result.credentialId)).toEqual(credentialIdBytes)
+    new Uint8Array(rawId).fill(0)
+    expect(bytesOf(result.credentialId)).toEqual(credentialIdBytes)
+  })
+
+  it('throws unknown when the credential has no id, and still zeroes the prf buffer', async () => {
+    const source = prfBytes.slice().buffer
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(
+          credential({ enabled: true, results: { first: source } }, null)
+        ),
+    })
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'unknown',
+    })
+    expect(new Uint8Array(source)).toEqual(new Uint8Array(32))
+  })
+
+  it('throws unknown when the credential id is empty', async () => {
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(credential({ enabled: true }, new ArrayBuffer(0))),
+    })
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'unknown',
+    })
+  })
+
+  it('zeroes the browser prf buffer when prf is reported disabled', async () => {
+    const source = prfBytes.slice().buffer
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(credential({ enabled: false, results: { first: source } })),
+    })
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'no-prf',
+    })
+    expect(new Uint8Array(source)).toEqual(new Uint8Array(32))
+  })
+
+  it('zeroes the browser prf buffer after copying it', async () => {
+    const source = prfBytes.slice().buffer
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(credential({ enabled: true, results: { first: source } })),
+    })
+    const result = await createPasskey(CREATE_INPUT)
+    expect(bytesOf(result.prfOutputAtCreate)).toEqual(prfBytes)
+    expect(new Uint8Array(source)).toEqual(new Uint8Array(32))
+  })
+
+  it('zeroes only the bytes of a prf view, not the rest of its buffer', async () => {
+    const backing = new Uint8Array(40).fill(7)
+    backing.set(prfBytes, 4)
+    const view = new Uint8Array(backing.buffer, 4, 32)
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(credential({ enabled: true, results: { first: view } })),
+    })
+    const result = await createPasskey(CREATE_INPUT)
+    expect(bytesOf(result.prfOutputAtCreate)).toEqual(prfBytes)
+    expect(view).toEqual(new Uint8Array(32))
+    expect(Array.from(backing.subarray(0, 4))).toEqual([7, 7, 7, 7])
+    expect(Array.from(backing.subarray(36))).toEqual([7, 7, 7, 7])
+  })
+
+  it.each([0, 16, 31, 33, 64])(
+    'treats a %i-byte prf output at create as absent and zeroes it',
+    async (length) => {
+      const source = new Uint8Array(length).fill(9)
+      stubCredentials({
+        create: vi
+          .fn()
+          .mockResolvedValue(
+            credential({ enabled: true, results: { first: source.buffer } })
+          ),
+      })
+      const result = await createPasskey(CREATE_INPUT)
+      expect(result.prfOutputAtCreate).toBeUndefined()
+      expect(bytesOf(result.credentialId)).toEqual(credentialIdBytes)
+      expect(source).toEqual(new Uint8Array(length))
+    }
+  )
+
+  it('treats a detached prf buffer at create as absent without throwing', async () => {
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(
+          credential({ enabled: true, results: { first: detachedBuffer(32) } })
+        ),
+    })
+    const result = await createPasskey(CREATE_INPUT)
+    expect(result.prfOutputAtCreate).toBeUndefined()
+  })
 })
 
 describe('getPrfOutput', () => {
@@ -247,6 +370,96 @@ describe('getPrfOutput', () => {
       getPrfOutput({ rpId: 'signer.test', salt })
     ).rejects.toMatchObject({ code: 'unsupported' })
   })
+
+  it('binds the prompt to the given credential id', async () => {
+    const { get } = stubCredentials({
+      get: vi
+        .fn()
+        .mockResolvedValue(
+          credential({ results: { first: prfBytes.slice().buffer } })
+        ),
+    })
+    const credentialId = credentialIdBytes.slice().buffer
+    const output = await getPrfOutput({
+      rpId: 'signer.test',
+      salt,
+      credentialId,
+    })
+    expect(new Uint8Array(output)).toEqual(prfBytes)
+    const options = get.mock.calls[0]?.[0] as {
+      publicKey: { allowCredentials?: { type: string; id: BufferSource }[] }
+    }
+    const allow = options.publicKey.allowCredentials
+    expect(allow).toHaveLength(1)
+    expect(allow?.[0]?.type).toBe('public-key')
+    expect(new Uint8Array(allow?.[0]?.id as ArrayBuffer)).toEqual(
+      credentialIdBytes
+    )
+  })
+
+  it('zeroes the browser prf buffer after copying it', async () => {
+    const source = prfBytes.slice().buffer
+    stubCredentials({
+      get: vi.fn().mockResolvedValue(credential({ results: { first: source } })),
+    })
+    const output = await getPrfOutput({ rpId: 'signer.test', salt })
+    expect(new Uint8Array(output)).toEqual(prfBytes)
+    expect(new Uint8Array(source)).toEqual(new Uint8Array(32))
+  })
+
+  it('still returns the output when the browser buffer cannot be zeroed', async () => {
+    stubCredentials({
+      get: vi
+        .fn()
+        .mockResolvedValue(
+          credential({ results: { first: prfBytes.slice().buffer } })
+        ),
+    })
+    // A read-only buffer makes fill() throw; the copy must survive it.
+    const fill = vi
+      .spyOn(Uint8Array.prototype, 'fill')
+      .mockImplementationOnce(() => {
+        throw new TypeError('read-only')
+      })
+    try {
+      const output = await getPrfOutput({ rpId: 'signer.test', salt })
+      expect(new Uint8Array(output)).toEqual(prfBytes)
+      expect(fill).toHaveBeenCalled()
+    } finally {
+      fill.mockRestore()
+    }
+  })
+
+  it('throws no-prf for a detached prf buffer', async () => {
+    stubCredentials({
+      get: vi
+        .fn()
+        .mockResolvedValue(credential({ results: { first: detachedBuffer(32) } })),
+    })
+    const error = await getPrfOutput({ rpId: 'signer.test', salt }).catch(
+      (caught: unknown) => caught
+    )
+    expect(error).toBeInstanceOf(PasskeyError)
+    expect(error).toMatchObject({ code: 'no-prf' })
+  })
+
+  it.each([0, 16, 31, 33, 64])(
+    'throws no-prf for a %i-byte prf output and zeroes it',
+    async (length) => {
+      const source = new Uint8Array(length).fill(9)
+      stubCredentials({
+        get: vi
+          .fn()
+          .mockResolvedValue(credential({ results: { first: source.buffer } })),
+      })
+      const error = await getPrfOutput({ rpId: 'signer.test', salt }).catch(
+        (caught: unknown) => caught
+      )
+      expect(error).toBeInstanceOf(PasskeyError)
+      expect(error).toMatchObject({ code: 'no-prf' })
+      expect(source).toEqual(new Uint8Array(length))
+    }
+  )
 })
 
 describe('detectPasskeySupport', () => {

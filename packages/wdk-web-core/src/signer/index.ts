@@ -36,3 +36,11 @@ export type {
   SignerUi,
 } from './ui-port.js'
 export { createDomSignerUi } from './ui/index.js'
+export {
+  SeedUnavailableError,
+  cached,
+  fromRequest,
+  startSignerRuntime,
+} from './runtime/index.js'
+export type { SignerRuntimeDeps } from './runtime/index.js'
+export type { SeedRequest, SeedSource } from '../protocol/index.js'

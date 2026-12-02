@@ -1,6 +1,7 @@
 // The signer's build-time settings, read from VITE_* variables (process env or .env.local).
 // Nothing here touches the network or the DOM, so it can be tested on its own.
 import { seedFormatFromNamespace, type SeedFormat } from '@spaceuy/wdk-web-passkey'
+import type { SignerToHost } from '@spaceuy/wdk-web-core'
 import type { AssetDisplay, NetworkConfig } from '@spaceuy/wdk-web-core/signer'
 
 export type Env = Record<string, string | undefined>
@@ -30,7 +31,7 @@ export type SignerConfig = {
   backupUrl: string | null
   /** The one token the example rules let the wallet transfer; null = every write is refused. */
   asset: AssetDisplay | null
-  /** Every URL the page may call, for the Content-Security-Policy. */
+  /** Every URL the page may call, for the Content-Security-Policy. Must match the list in vite.config.ts. */
   endpoints: string[]
 }
 
@@ -191,4 +192,17 @@ export function loadConfig(env: Env = viteEnv()): SignerConfig {
       ...(backupUrl ? [backupUrl] : []),
     ],
   }
+}
+
+// What the signer tells the host when it cannot start. The host's SDK drops any message the protocol
+// validator rejects (chainId must be a positive integer), so use the configured chain id when it is
+// valid and the default otherwise.
+export function misconfiguredReady(env: Env = viteEnv()): SignerToHost {
+  let chainId = DEFAULT_CHAIN_ID
+  try {
+    chainId = readChainId(env)
+  } catch {
+    // An invalid chain id is one of the reasons the signer is misconfigured; keep the default.
+  }
+  return { v: 1, type: 'ready', supported: false, reason: 'misconfigured', chainId, canExecute: false }
 }

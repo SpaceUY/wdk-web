@@ -4,7 +4,6 @@
 import './styles.css'
 import { Buffer } from 'buffer'
 import { createHttpBackupProvider, fromBackend } from '@spaceuy/wdk-backup-http'
-import type { SignerToHost } from '@spaceuy/wdk-web-core'
 import {
   createDomSignerUi,
   cached,
@@ -24,7 +23,7 @@ import {
   detectPasskeySupport,
   getPrfOutput,
 } from '@spaceuy/wdk-web-passkey'
-import { loadConfig, type SignerConfig } from './config'
+import { loadConfig, misconfiguredReady, type SignerConfig } from './config'
 import { examplePolicies } from './policy'
 
 // bip39 inside WDK expects Node's global Buffer.
@@ -54,16 +53,8 @@ function reportMisconfigured(root: HTMLElement, target: Target | null, hostOrigi
   detail.textContent = text
   root.replaceChildren(title, detail)
   if (target === null) return
-  const message: SignerToHost = {
-    v: 1,
-    type: 'ready',
-    supported: false,
-    reason: 'misconfigured',
-    chainId: 0,
-    canExecute: false,
-  }
   try {
-    target.postMessage(message, hostOrigin)
+    target.postMessage(misconfiguredReady(), hostOrigin)
   } catch {
     // The host window may be gone; there is nobody to tell.
   }

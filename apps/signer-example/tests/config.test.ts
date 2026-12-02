@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ConfigError, loadConfig } from '../src/config'
+import { parseSignerToHost } from '@spaceuy/wdk-web-core'
+import { ConfigError, loadConfig, misconfiguredReady } from '../src/config'
 
 const ENTRY_POINT = '0x0000000071727De22E5E9d8BAf0edAc6f37da032'
 const ASSET = `0x${'ab'.repeat(20)}`
@@ -217,6 +218,36 @@ describe('loadConfig: asset', () => {
     for (const value of ['-1', '37', '1.5', 'x']) {
       const env = { ...base, VITE_WDK_ASSET_ADDRESS: ASSET, VITE_WDK_ASSET_DECIMALS: value }
       expect(failure(env).variable).toBe('VITE_WDK_ASSET_DECIMALS')
+    }
+  })
+})
+
+describe('misconfiguredReady', () => {
+  const expectAccepted = (env: Record<string, string | undefined>, chainId: number) => {
+    const message = misconfiguredReady(env)
+    // The host's SDK drops anything the real validator rejects, so it would wait forever.
+    expect(parseSignerToHost(message)).not.toBeNull()
+    expect(message).toMatchObject({
+      v: 1,
+      type: 'ready',
+      supported: false,
+      reason: 'misconfigured',
+      canExecute: false,
+      chainId,
+    })
+  }
+
+  it('passes the protocol validator with the default chain id', () => {
+    expectAccepted({}, 11155111)
+  })
+
+  it('uses the configured chain id when it is valid', () => {
+    expectAccepted({ VITE_WDK_CHAIN_ID: '1' }, 1)
+  })
+
+  it('falls back to the default when the chain id is invalid', () => {
+    for (const value of ['0', '-1', '1.5', 'abc', '']) {
+      expectAccepted({ VITE_WDK_CHAIN_ID: value }, 11155111)
     }
   })
 })

@@ -1,6 +1,7 @@
 // The example signer: the page the host site embeds. It wires the runtime from `@spaceuy/wdk-web-core`
 // to this app's settings, rules and screens. The seed is random, stored only encrypted with the
 // user's passkey, and opened in this page's memory for one action at a time.
+import './zod-jitless'
 import './styles.css'
 import { Buffer } from 'buffer'
 import { createHttpBackupProvider, fromBackend } from '@spaceuy/wdk-backup-http'

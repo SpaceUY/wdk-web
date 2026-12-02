@@ -13,12 +13,6 @@ import {
 
 const m = MESSAGES.en
 
-// Known, and tolerated until the signer is changed: the policy engine's schema library (zod) probes
-// for `new Function('')` once, catches the refusal and carries on without code generation. The browser
-// still reports the refused probe. It goes away when the signer sets `globalThis.__zod_globalConfig =
-// { jitless: true }` before WDK loads; then delete this filter. Anything else, including any other
-// eval, is a failure.
-const ZOD_JIT_PROBE = /^script-src eval \S+\/assets\/[^/\s]+\.js:\d+:\d+ $/
 
 test.describe('content security policy (built signer, served by preview)', () => {
   test.describe.configure({ timeout: 90_000 })
@@ -46,9 +40,7 @@ test.describe('content security policy (built signer, served by preview)', () =>
     await page.frameLocator('iframe').getByRole('button', { name: m.confirmButton }).click()
     expect((await waitForOutput(page)).state).toBe('ok')
     const violations = await signerViolations(page)
-    expect(violations.filter((violation) => !ZOD_JIT_PROBE.test(violation))).toEqual([])
-    // The tolerated probe is at most the library's one-time check, not a pattern of evals.
-    expect(violations.length).toBeLessThanOrEqual(2)
+    expect(violations).toEqual([])
     expect(consoleErrors).toEqual([])
   })
 

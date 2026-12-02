@@ -777,7 +777,10 @@ describe('one request at a time', () => {
       web.signMessage({ message: 'second', expectedAddress: SAFE, encryptedSeed: SEED })
     )
     await expect(first.settled).resolves.toMatchObject({
-      error: { code: 'rejected' },
+      error: {
+        code: 'failed',
+        message: expect.stringContaining('may have been sent'),
+      },
     })
     // Let any queued close event run before the new request goes on.
     await flush()
@@ -935,12 +938,17 @@ describe('one request at a time', () => {
 })
 
 describe('the user closes the dialog', () => {
-  it('posts cancel-request without id and rejects a pending execute with rejected', async () => {
+  it('posts cancel-request without id and fails a posted execute that has not reported execute-sent, saying it may have been sent', async () => {
     const harness = setup()
     web = harness.web
     const { settled } = await startExecute(harness)
     userCloses()
-    await expect(settled).resolves.toMatchObject({ error: { code: 'rejected' } })
+    await expect(settled).resolves.toMatchObject({
+      error: {
+        code: 'failed',
+        message: expect.stringContaining('may have been sent'),
+      },
+    })
     expect(cancels(harness.framePost)).toEqual([{ v: 1, type: 'cancel-request' }])
     expect(harness.framePost.mock.calls.at(-1)?.[1]).toBe(ORIGIN)
   })
@@ -1002,7 +1010,7 @@ describe('the user closes the dialog', () => {
       throw new Error('gone')
     })
     userCloses()
-    await expect(settled).resolves.toMatchObject({ error: { code: 'rejected' } })
+    await expect(settled).resolves.toMatchObject({ error: { code: 'failed' } })
   })
 })
 
@@ -1393,6 +1401,82 @@ describe('createWallet', () => {
       nonce: 'nonce-1',
       encryptedSeed: SEED,
     })
+  })
+
+  it('asks for the access token after the popup is ready and sends it in create-context', async () => {
+    ;({ web } = setup())
+    const popup = fakePopup()
+    mockOpen(popup)
+    const getAccessToken = vi.fn().mockResolvedValue('tok.en-1')
+    const promise = web.createWallet({
+      label: 'My wallet',
+      getChallenge: vi.fn().mockResolvedValue(challenge),
+      getAccessToken,
+    })
+    await flush()
+    expect(getAccessToken).not.toHaveBeenCalled()
+    emit(popup, READY)
+    await flush()
+    expect(getAccessToken).toHaveBeenCalledTimes(1)
+    expect(popup.postMessage).toHaveBeenCalledWith(
+      {
+        v: 1,
+        type: 'create-context',
+        label: 'My wallet',
+        challenge,
+        accessToken: 'tok.en-1',
+      },
+      ORIGIN
+    )
+    emit(popup, walletCreated)
+    await expect(promise).resolves.toMatchObject({ safeAddress: SAFE })
+  })
+
+  it('sends no accessToken when no getAccessToken was given', async () => {
+    ;({ web } = setup())
+    const popup = fakePopup()
+    mockOpen(popup)
+    void web
+      .createWallet({ label: 'w', getChallenge: vi.fn().mockResolvedValue(challenge) })
+      .catch(() => undefined)
+    emit(popup, READY)
+    await flush()
+    expect(popup.postMessage.mock.calls[0]?.[0]).not.toHaveProperty('accessToken')
+  })
+
+  it('fails when getAccessToken throws or yields something that is not a token, and closes the popup', async () => {
+    for (const [getAccessToken, code] of [
+      [() => Promise.reject(new Error('secret-detail')), 'failed'],
+      [() => Promise.resolve(42 as unknown as string), 'invalid-request'],
+      [() => Promise.resolve('has space'), 'invalid-request'],
+    ] as const) {
+      ;({ web } = setup())
+      const popup = fakePopup()
+      mockOpen(popup)
+      const promise = web.createWallet({
+        label: 'w',
+        getChallenge: vi.fn().mockResolvedValue(challenge),
+        getAccessToken,
+      })
+      emit(popup, READY)
+      await expect(promise).rejects.toMatchObject({ code })
+      expect(popup.postMessage).not.toHaveBeenCalled()
+      expect(popup.close).toHaveBeenCalled()
+      web.destroy()
+    }
+  })
+
+  it('refuses a getAccessToken that is not a function before opening the popup', async () => {
+    ;({ web } = setup())
+    const open = mockOpen(fakePopup())
+    await expect(
+      web.createWallet({
+        label: 'w',
+        getChallenge: vi.fn().mockResolvedValue(challenge),
+        getAccessToken: 'nope' as never,
+      })
+    ).rejects.toMatchObject({ code: 'invalid-request' })
+    expect(open).not.toHaveBeenCalled()
   })
 
   it('maps a popup rejection to a WdkWebError and closes the popup', async () => {

@@ -765,6 +765,22 @@ describe('encryptedSeed and accessToken shapes', () => {
     }
   })
 
+  it('create-context: accepts and keeps a visible ASCII accessToken, up to 4096 chars', () => {
+    for (const accessToken of goodTokens) {
+      expect(parseHostToSigner({ ...validCreate(), accessToken })).toMatchObject({
+        type: 'create-context',
+        accessToken,
+      })
+    }
+    expect(parseHostToSigner(validCreate())).not.toHaveProperty('accessToken')
+  })
+
+  it('create-context: refuses an empty, oversized, non-ASCII or non-string accessToken', () => {
+    for (const accessToken of [...badTokens, '', 't'.repeat(4097), 5, null, {}]) {
+      expect(parseHostToSigner({ ...validCreate(), accessToken })).toBeNull()
+    }
+  })
+
   it.each(requests)('%s: accepts visible ASCII tokens and a well formed seed', (_type, make) => {
     for (const accessToken of goodTokens) {
       expect(parseHostToSigner({ ...make(), accessToken })).toMatchObject({ accessToken })

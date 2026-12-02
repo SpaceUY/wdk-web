@@ -9,8 +9,8 @@ export function fromBackend(provider: HttpBackupProvider): SeedSource {
       if (encryptedSeed === null) throw new SeedDownloadError('not-found')
       return encryptedSeed
     },
-    async save({ encryptedSeed, request }) {
-      await provider.uploadEncryptedKey(encryptedSeed, request)
+    async save({ safeAddress, encryptedSeed, request }) {
+      await provider.uploadEncryptedKey(encryptedSeed, request, safeAddress)
     },
   }
 }

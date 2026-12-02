@@ -164,7 +164,16 @@ function parseCalls(data: unknown): Call[] | null {
 }
 
 function parseCreateContext(record: UnknownRecord): HostToSigner | null {
-  if (!onlyKeys(record, ['v', 'type', 'label', 'challenge', 'locale'])) {
+  if (
+    !onlyKeys(record, [
+      'v',
+      'type',
+      'label',
+      'challenge',
+      'accessToken',
+      'locale',
+    ])
+  ) {
     return null
   }
   const label = displayText(record.label, MAX_LABEL, {
@@ -180,11 +189,18 @@ function parseCreateContext(record: UnknownRecord): HostToSigner | null {
     requireVisible: false,
   })
   if (message === null || nonce === null) return null
+  let accessToken: string | undefined
+  if (record.accessToken !== undefined) {
+    const token = boundedString(record.accessToken, MAX_TOKEN)
+    if (token === null || !TOKEN.test(token)) return null
+    accessToken = token
+  }
   return {
     v: PROTOCOL_VERSION,
     type: 'create-context',
     label,
     challenge: { message, nonce },
+    ...(accessToken !== undefined && { accessToken }),
     ...optionalLocale(record.locale),
   }
 }

@@ -234,6 +234,20 @@ describe('uploadEncryptedKey', () => {
     })
   })
 
+  it('PUTs JSON { safeAddress, encryptedSeed } when given the Safe address', async () => {
+    const { fetchImpl, calls } = stubFetch(
+      () => new Response(null, { status: 204 })
+    )
+    const provider = createHttpBackupProvider({ url: URL, fetchImpl })
+    const safeAddress = '0x6b87C33dF02111f0c27E47DbBF36D456dF48e3c0'
+    await provider.uploadEncryptedKey(SEED, { accessToken: 'tok-3' }, safeAddress)
+    expect(headersOf(calls[0]!).get('Authorization')).toBe('Bearer tok-3')
+    expect(JSON.parse(calls[0]!.init.body as string)).toEqual({
+      safeAddress,
+      encryptedSeed: SEED,
+    })
+  })
+
   it('omits Authorization without a token', async () => {
     const { fetchImpl, calls } = stubFetch(
       () => new Response(null, { status: 200 })

@@ -58,7 +58,7 @@ describe('fromBackend', () => {
     const source = fromBackend(provider)
     const request = { accessToken: 'tok' }
     await source.save?.({ safeAddress: SAFE, encryptedSeed: SEED, request })
-    expect(provider.uploadEncryptedKey).toHaveBeenCalledWith(SEED, request)
+    expect(provider.uploadEncryptedKey).toHaveBeenCalledWith(SEED, request, SAFE)
   })
 
   it('works end to end over a stub fetch', async () => {

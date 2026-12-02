@@ -111,7 +111,15 @@ export type Flow = {
   commit(): void
 }
 
-export type FlowContext = BaseContext & { flow: Flow }
+export type FlowContext = BaseContext & {
+  flow: Flow
+  // Called once execute-sent is posted: the signer is free for the next
+  // request while the status wait carries on detached.
+  released?(): void
+  // False once a newer request started (or after stop()): a detached status
+  // wait then stays off the UI.
+  ownsScreen?(): boolean
+}
 
 export const DEFAULT_REVEAL_TIMEOUT_MS = 180_000
 // How long a confirm screen waits for an answer, and how long a request may
@@ -271,6 +279,8 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
   let busy = false
   // The request that owns `busy`; null once it ended or was cancelled.
   let inFlight: Active | null = null
+  // Counts wallet requests: a request owns the screen until a newer one starts.
+  let latestRequest = 0
   // The recovery phrase on screen, if any.
   let phrase: { id: string; handle: PhraseHandle } | null = null
   let created = false
@@ -407,13 +417,25 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
   const runWalletRequest = async (req: WalletRequest): Promise<void> => {
     const control: Control = { cancelled: false, committed: false, abort: noop }
     const active: Active = { id: req.id, control }
+    const mine = ++latestRequest
     inFlight = active
     busy = true
     const flow = createFlow(control)
     try {
       const locale = selectLocale(req.locale)
       await flow.guard(requireSupport())
-      const ctx: FlowContext = { ...baseContext(locale), flow }
+      const release = (): void => {
+        if (inFlight === active) {
+          inFlight = null
+          busy = false
+        }
+      }
+      const ctx: FlowContext = {
+        ...baseContext(locale),
+        flow,
+        released: release,
+        ownsScreen: () => !stopped && mine === latestRequest,
+      }
       if (req.type === 'execute-request') await handleExecute(req, ctx)
       else if (req.type === 'sign-message-request') {
         await handleSignMessage(req, ctx)

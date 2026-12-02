@@ -68,10 +68,15 @@ function waitForOutcome(
 async function finish(
   req: ExecuteRequest,
   userOpHash: string,
-  ctx: BaseContext
+  ctx: FlowContext
 ): Promise<void> {
   const { deps, post } = ctx
-  ignoreErrors(() => deps.ui.showResult({ status: 'sent' }))
+  // After release() a newer request may own the screen: only the owner shows.
+  const showResult = (status: 'sent' | WaitOutcome['status']): void => {
+    if (ctx.ownsScreen?.() === false) return
+    ignoreErrors(() => deps.ui.showResult({ status }))
+  }
+  showResult('sent')
   const outcome = await waitForOutcome(ctx, userOpHash)
   const txHash =
     outcome.txHash !== undefined && HASH.test(outcome.txHash)
@@ -84,7 +89,7 @@ async function finish(
     status: outcome.status,
     ...(txHash !== undefined && { txHash }),
   })
-  ignoreErrors(() => deps.ui.showResult({ status: outcome.status }))
+  showResult(outcome.status)
 }
 
 // A presenter that throws or rejects fails the request closed, with a fixed
@@ -112,9 +117,9 @@ function buildView(
     })
 }
 
-// Resolves once execute-status is posted. A throw before execute-sent means
-// nothing was posted; the runtime answers with rejected, or stays silent when
-// the host cancelled.
+// Resolves once execute-status is posted; the signer is released at
+// execute-sent. A throw before execute-sent means nothing was posted; the
+// runtime answers with rejected, or stays silent when the host cancelled.
 export async function handleExecute(
   req: ExecuteRequest,
   ctx: FlowContext
@@ -171,5 +176,7 @@ export async function handleExecute(
   }
 
   ctx.post({ v: 1, type: 'execute-sent', id: req.id, userOpHash })
+  // The host holds the hash now: free the signer, the status follows detached.
+  ctx.released?.()
   await finish(req, userOpHash, ctx)
 }

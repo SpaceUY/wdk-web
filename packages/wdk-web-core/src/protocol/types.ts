@@ -8,6 +8,8 @@ export type HostToSigner =
       type: 'create-context'
       label: string
       challenge: { message: string; nonce: string }
+      // Sent with the wallet's first backup upload.
+      accessToken?: string
       locale?: string
     }
   | {

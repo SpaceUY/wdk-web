@@ -8,6 +8,10 @@ import {
   prfSalt,
 } from '@spaceuy/wdk-web-passkey'
 import { Buffer } from 'buffer'
+import {
+  createHttpBackupProvider,
+  fromBackend,
+} from '../../../../wdk-backup-http/src/index.js'
 import { cached, fromRequest } from '../../../src/signer/runtime/seed-sources.js'
 import {
   predictSafeAddress,
@@ -17,6 +21,7 @@ import {
   withSafeAccount,
 } from '../../../src/signer/wallet/wdk-account.js'
 import {
+  ACCESS_TOKEN,
   CHAIN_ID,
   MNEMONIC,
   OWNER,
@@ -117,6 +122,70 @@ describe('runtime create flow', () => {
       safeAddress: SAFE,
       encryptedSeed: result.encryptedSeed,
       request: {},
+    })
+  })
+
+  it('passes the create-context access token to seedSource.save, and nothing else of it', async () => {
+    const save = vi.fn(async () => undefined)
+    const h = popup({
+      seedSource: { load: async () => '', save },
+      seedStore: null,
+    })
+    h.send(createContext({ accessToken: ACCESS_TOKEN }))
+    const result = await untilTerminal(h)
+    if (result.type !== 'wallet-created') throw new Error('unexpected')
+    expect(save).toHaveBeenCalledWith({
+      safeAddress: SAFE,
+      encryptedSeed: result.encryptedSeed,
+      request: { accessToken: ACCESS_TOKEN },
+    })
+    expect(JSON.stringify(h.posted)).not.toContain(ACCESS_TOKEN)
+  })
+
+  describe('with a real fromBackend and a backend that checks the token', () => {
+    const URL = 'https://backup.example.test/seed'
+    const stubBackend = () => {
+      const puts: { authorization: string | null; body: unknown }[] = []
+      const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
+        const authorization = new Headers(init?.headers).get('Authorization')
+        puts.push({ authorization, body: JSON.parse(String(init?.body)) })
+        return new Response(null, {
+          status: authorization === `Bearer ${ACCESS_TOKEN}` ? 204 : 401,
+        })
+      }) as typeof fetch
+      return { fetchImpl, puts }
+    }
+
+    it('uploads with Authorization: Bearer <token> and the Safe address', async () => {
+      const { fetchImpl, puts } = stubBackend()
+      const h = popup({
+        seedSource: fromBackend(createHttpBackupProvider({ url: URL, fetchImpl })),
+        seedStore: null,
+      })
+      h.send(createContext({ accessToken: ACCESS_TOKEN }))
+      const result = await untilTerminal(h)
+      if (result.type !== 'wallet-created') throw new Error('unexpected')
+      expect(puts).toEqual([
+        {
+          authorization: `Bearer ${ACCESS_TOKEN}`,
+          body: { safeAddress: SAFE, encryptedSeed: result.encryptedSeed },
+        },
+      ])
+    })
+
+    it('without a token the backend answers 401: creation fails and the local copy is removed', async () => {
+      const { fetchImpl, puts } = stubBackend()
+      const store = createMemoryStore()
+      const h = popup({
+        seedSource: fromBackend(createHttpBackupProvider({ url: URL, fetchImpl })),
+        seedStore: store,
+      })
+      h.send(createContext())
+      const result = await untilTerminal(h)
+      expect(result.type).toBe('rejected')
+      expect(puts).toHaveLength(1)
+      expect(puts[0]?.authorization).toBeNull()
+      expect(store.map.has(SAFE)).toBe(false)
     })
   })
 

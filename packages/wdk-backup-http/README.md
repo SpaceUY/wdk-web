@@ -31,6 +31,18 @@ await wallet.signMessage({
 })
 ```
 
+When the wallet is created, the signer uploads its first backup with a `PUT`. Pass `getAccessToken` to `createWallet` so that upload carries the same `Authorization: Bearer <token>` header and your backend can tell whose seed it is; the body also names the wallet's Safe address:
+
+```ts
+const created = await wallet.createWallet({
+  label: 'My wallet',
+  getChallenge: () => api.getChallenge(),
+  getAccessToken: () => auth.getToken(),
+})
+```
+
+Without `getAccessToken` the upload has no `Authorization` header, so a backend that requires a token answers 401 and the creation fails (the signer keeps no local copy of a wallet the host never learned).
+
 Add the backup URL to the signer's CSP (`endpoints` of `wdkSignerSecurity`), or the browser blocks the call.
 
 ## API
@@ -47,7 +59,7 @@ Add the backup URL to the signer's CSP (`endpoints` of `wdkSignerSecurity`), or 
 | Method | |
 |---|---|
 | `downloadEncryptedKey(request?)` | `GET url`. Resolves with the encrypted seed, or `null` on 404. |
-| `uploadEncryptedKey(encryptedSeed, request?)` | `PUT url` with `{ "encryptedSeed": "…" }`. |
+| `uploadEncryptedKey(encryptedSeed, request?, safeAddress?)` | `PUT url` with `{ "safeAddress": "0x…", "encryptedSeed": "…" }`; `safeAddress` is left out when not given. `fromBackend(...).save` always gives it. |
 
 The endpoint answers the GET with JSON `{ "encryptedSeed": "v1.…" }` (at most 64 KiB, and the seed itself at most 1024 characters). Requests send no cookies, follow no redirects and are never cached.
 

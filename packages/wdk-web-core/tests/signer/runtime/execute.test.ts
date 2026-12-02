@@ -29,6 +29,7 @@ import {
   executeRequest,
   noPrf,
   quiet,
+  signRequest,
   terminals,
   until,
   untilTerminal,
@@ -538,7 +539,7 @@ describe('runtime execute flow: sending and status', () => {
     expect(await untilTerminal(h)).toMatchObject({ status: 'timeout' })
   })
 
-  it('stays busy until the status is posted, then accepts a new request', async () => {
+  it('releases busy once execute-sent is posted: a new request is not refused while the status wait goes on', async () => {
     const h = start()
     let release: (value: { status: 'confirmed' }) => void = () => undefined
     h.wallet.waitForUserOperation.mockImplementationOnce(
@@ -549,22 +550,41 @@ describe('runtime execute flow: sending and status', () => {
     )
     h.send(executeRequest())
     await until(() => h.posted.some((m) => m.type === 'execute-sent'))
+    h.send(signRequest({ id: 'req-2' }))
+    await until(() => terminals(h.posted).length === 1)
+    expect(terminals(h.posted)[0]).toMatchObject({
+      type: 'message-signed',
+      id: 'req-2',
+    })
+    expect(h.posted.some((m) => m.type === 'rejected')).toBe(false)
+    // The old request's status still arrives, under its own id, and does not
+    // draw over the screen of the request that owns it.
+    const uiBefore = h.ui.calls.length
+    release({ status: 'confirmed' })
+    await until(() => terminals(h.posted).length === 2)
+    expect(terminals(h.posted)[1]).toMatchObject({
+      type: 'execute-status',
+      id: 'req-1',
+      status: 'confirmed',
+    })
+    expect(
+      h.ui.calls
+        .slice(uiBefore)
+        .filter((c) => c.name === 'showResult' && (c.arg as { status: string }).status === 'confirmed')
+    ).toEqual([])
+  })
+
+  it('still refuses a request that arrives before execute-sent', async () => {
+    const h = start()
+    h.ui.holdConfirm()
+    h.send(executeRequest())
+    await until(() => h.ui.names().includes('showConfirm'))
     h.send(executeRequest({ id: 'req-2' }))
     await until(() => terminals(h.posted).length === 1)
-    expect(terminals(h.posted)[0]).toEqual({
-      v: 1,
-      type: 'rejected',
+    expect(terminals(h.posted)[0]).toMatchObject({
       id: 'req-2',
       code: 'failed',
       reason: 'busy',
-    })
-    release({ status: 'confirmed' })
-    await until(() => terminals(h.posted).length === 2)
-    h.send(executeRequest({ id: 'req-3' }))
-    await until(() => terminals(h.posted).length === 3)
-    expect(terminals(h.posted)[2]).toMatchObject({
-      type: 'execute-status',
-      id: 'req-3',
     })
   })
 

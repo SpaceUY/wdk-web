@@ -60,6 +60,9 @@ export type WdkWeb = {
   createWallet(input: {
     label: string
     getChallenge: () => Promise<{ message: string; nonce: string }>
+    // Asked for once the popup is ready; the signer sends it with the new
+    // wallet's first backup upload.
+    getAccessToken?: () => Promise<string>
     locale?: string
   }): Promise<CreatedWallet>
   execute(
@@ -173,6 +176,7 @@ type PendingCreate = {
   label: string
   locale: string | undefined
   getChallenge: () => Promise<{ message: string; nonce: string }>
+  getAccessToken: (() => Promise<string>) | undefined
   contextSent: boolean
   closedSeen: boolean
   pollId: ReturnType<typeof setInterval>
@@ -371,6 +375,27 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     request.settler.reject(error)
   }
 
+  // The dialog went away (closed or replaced) while a request that was posted
+  // had not reported execute-sent: the signer may still have sent it, so the
+  // caller must not read this as "not sent". Anything else is a plain
+  // rejection.
+  function interruptedError(
+    request: DialogRequest,
+    rejection: WdkWebError
+  ): WdkWebError {
+    if (
+      request.kind === 'execute' &&
+      request.id !== null &&
+      request.userOpHash === null
+    ) {
+      return new WdkWebError(
+        'failed',
+        'the dialog closed while the operation was being sent: it may have been sent'
+      )
+    }
+    return rejection
+  }
+
   // A new request replaces the pending one without closing the dialog:
   // closing would queue a close event that lands on the new request.
   function replaceRequest(previous: DialogRequest): void {
@@ -383,7 +408,10 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     }
     endRequest(
       previous,
-      new WdkWebError('rejected', 'replaced by a newer request')
+      interruptedError(
+        previous,
+        new WdkWebError('rejected', 'replaced by a newer request')
+      )
     )
   }
 
@@ -397,7 +425,10 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     if (request) {
       endRequest(
         request,
-        new WdkWebError('rejected', 'the signer dialog was closed')
+        interruptedError(
+          request,
+          new WdkWebError('rejected', 'the signer dialog was closed')
+        )
       )
     }
   }
@@ -487,11 +518,24 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
         throw new WdkWebError('failed', 'could not get the challenge')
       })
       if (pendingCreate !== pending) return
+      let accessToken: unknown
+      if (pending.getAccessToken) {
+        try {
+          accessToken = await pending.getAccessToken()
+        } catch {
+          throw new WdkWebError('failed', 'could not get the access token')
+        }
+        if (pendingCreate !== pending) return
+        // The validator treats an absent token as fine: the getter must
+        // really have produced one.
+        if (typeof accessToken !== 'string') throw invalidRequest()
+      }
       const message = parseHostToSigner({
         v: PROTOCOL_VERSION,
         type: 'create-context',
         label: pending.label,
         challenge,
+        ...(accessToken === undefined ? {} : { accessToken }),
         ...(pending.locale === undefined ? {} : { locale: pending.locale }),
       })
       if (!message) throw invalidRequest()
@@ -708,7 +752,10 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     if (!isRecord(input) || typeof input.getChallenge !== 'function') {
       return Promise.reject(invalidRequest())
     }
-    const { label, getChallenge, locale } = input
+    const { label, getChallenge, getAccessToken, locale } = input
+    if (getAccessToken !== undefined && typeof getAccessToken !== 'function') {
+      return Promise.reject(invalidRequest())
+    }
     // Checked before the popup opens or the challenge is fetched: the same
     // rule the signer applies, with a placeholder challenge.
     if (
@@ -745,6 +792,7 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
       label,
       locale: callTag,
       getChallenge,
+      getAccessToken,
       contextSent: false,
       closedSeen: false,
       pollId: setInterval(() => {

@@ -71,7 +71,7 @@ It adds a `<dialog>` with the signer's iframe to `document.body`, so call it in 
 | Method | Resolves with |
 |---|---|
 | `ready` | `ReadyInfo`: `supported`, `reason?`, `chainId`, `canExecute` (false in no-network mode). Rejects with `closed` after `destroy()`. |
-| `createWallet({ label, getChallenge, locale? })` | `CreatedWallet`. Opens the signer as a popup: call it from a user gesture. |
+| `createWallet({ label, getChallenge, getAccessToken?, locale? })` | `CreatedWallet`. Opens the signer as a popup: call it from a user gesture. `getAccessToken` is called once the popup is ready; the signer hands the token to the seed source's `save`, which a backup source sends to your backend. |
 | `execute({ calls, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. `calls` are `{ to, value, data }` with `value` a decimal string. |
 | `signMessage({ message, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `SignedMessage` (`signature` is an EIP-191 signature by the owner key). |
 | `revealRecoveryPhrase({ expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `void`. |
@@ -93,7 +93,7 @@ One request at a time: a new request rejects the pending one with `rejected` wit
 | Code | Meaning |
 |---|---|
 | `unsupported` | No passkey PRF here, or the signer cannot execute (no network): send the user elsewhere. |
-| `rejected` | The user cancelled, the dialog closed, or a newer request replaced this one. |
+| `rejected` | The user cancelled, or the dialog closed or a newer request replaced this one before the request was posted (for `execute`) or at any point (for signing and reveal). |
 | `denied` | The signer's rules refused the request. |
 | `wrong-wallet` | The passkey or the encrypted seed belongs to another wallet than `expectedAddress`. |
 | `seed-unavailable` | The signer could not load the encrypted seed. |
@@ -101,7 +101,7 @@ One request at a time: a new request rejects the pending one with `rejected` wit
 | `popup-blocked` | `createWallet` was not called from a user gesture. |
 | `closed` | The popup closed, or the client was destroyed. |
 | `timeout` | The signer did not become ready, or creation took too long. |
-| `failed` | Anything else (the message never carries secrets). |
+| `failed` | Anything else (the message never carries secrets). Also an `execute` whose dialog was closed or replaced after the request was posted but before the signer reported it sent: the message says the operation may have been sent, so check before retrying. |
 
 ### Protocol
 

@@ -9,7 +9,13 @@ export type HttpBackupProviderOptions = {
 }
 
 export type HttpBackupProvider = {
-  uploadEncryptedKey(encryptedSeed: string, request?: SeedRequest): Promise<void>
+  // With safeAddress the body is { safeAddress, encryptedSeed }, so the backend
+  // knows which wallet the seed belongs to.
+  uploadEncryptedKey(
+    encryptedSeed: string,
+    request?: SeedRequest,
+    safeAddress?: string
+  ): Promise<void>
   downloadEncryptedKey(request?: SeedRequest): Promise<string | null>
 }
 
@@ -180,8 +186,13 @@ export function createHttpBackupProvider(
   }
 
   return {
-    async uploadEncryptedKey(encryptedSeed, request = {}) {
-      await run('PUT', request, JSON.stringify({ encryptedSeed }), async (response) => {
+    async uploadEncryptedKey(encryptedSeed, request = {}, safeAddress) {
+      const body = JSON.stringify(
+        safeAddress === undefined
+          ? { encryptedSeed }
+          : { safeAddress, encryptedSeed }
+      )
+      await run('PUT', request, body, async (response) => {
         if (!response.ok) throw errorForStatus(response.status)
       })
     },

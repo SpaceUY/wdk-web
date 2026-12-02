@@ -42,7 +42,9 @@ test.describe('the host closes the dialog during a passkey prompt', () => {
       await page.locator('dialog').evaluate((dialog: HTMLDialogElement) => dialog.close())
       const output = await waitForOutput(page)
       expect(output.state).toBe('error')
-      expect(output.text).toMatch(/^rejected:/)
+      // A send that was posted but not yet reported sent may still have gone out, so the SDK
+      // says so (T-020); signing and reveal stay a plain rejection.
+      expect(output.text).toMatch(action === 'send' ? /^failed: .*may have been sent/ : /^rejected:/)
       await expect(frame.locator('#view')).toBeEmpty()
 
       // The prompt answers late.

@@ -78,7 +78,11 @@ export async function handleCreate(
     const store = deps.seedStore
     await store?.put(safeAddress, encryptedSeed)
     try {
-      await deps.seedSource.save?.({ safeAddress, encryptedSeed, request: {} })
+      await deps.seedSource.save?.({
+        safeAddress,
+        encryptedSeed,
+        request: req.accessToken === undefined ? {} : { accessToken: req.accessToken },
+      })
     } catch (error) {
       // The host never learns this wallet: leave no stored copy behind. The
       // key is the Safe of a mnemonic generated just now, so it held nothing.

@@ -35,3 +35,4 @@ export type {
   ResultStatus,
   SignerUi,
 } from './ui-port.js'
+export { createDomSignerUi } from './ui/index.js'

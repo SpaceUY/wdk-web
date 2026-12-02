@@ -6,6 +6,7 @@ import type { AddressInfo } from 'node:net'
 import { Buffer } from 'buffer'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import WDK from '@tetherto/wdk'
+import { WalletAccountEvmErc4337 } from '@tetherto/wdk-wallet-evm-erc-4337'
 import WdkPolicies, {
   PolicyConfigurationError,
   PolicyViolationError,
@@ -205,6 +206,22 @@ describe('withSafeAccount policies', () => {
     expect(stub.requests).toEqual([])
   })
 
+  it('a DENY rule still disposes WDK and the policies once each', async () => {
+    stub = await startRpcStub(chainOnly)
+    const wdkDispose = vi.spyOn(WDK.prototype, 'dispose')
+    const policiesDispose = vi.spyOn(WdkPolicies.prototype, 'dispose')
+    await expect(
+      withSafeAccount(
+        MNEMONIC,
+        stubNetwork(stub.url),
+        (account) => account.sendCalls([CALL]),
+        { policies: [policy('DENY')] }
+      )
+    ).rejects.toBeInstanceOf(PolicyViolationError)
+    expect(wdkDispose).toHaveBeenCalledTimes(1)
+    expect(policiesDispose).toHaveBeenCalledTimes(1)
+  })
+
   it('an ALLOW rule lets sendCalls reach the network', async () => {
     stub = await startRpcStub(chainOnly)
     const error = await withSafeAccount(
@@ -239,6 +256,64 @@ describe('withSafeAccount policies', () => {
     ).catch((caught: unknown) => caught)
     expect(error).not.toBeInstanceOf(PolicyViolationError)
     expect(stub.requests.length).toBeGreaterThan(0)
+  })
+})
+
+// The cap is enforced by the wallet library inside sendTransaction; these tests pin that it holds
+// on the sendCalls path, so a library bump that stops honouring the config key fails here.
+describe('token-mode fee cap', () => {
+  const MAX_FEE = 100n
+  const tokenNetwork: NetworkConfig = {
+    ...offlineNetwork(CHAIN_ID),
+    gas: {
+      mode: 'token',
+      paymasterAddress: '0x1111111111111111111111111111111111111111',
+      paymasterToken: '0x2222222222222222222222222222222222222222',
+      maxFee: MAX_FEE,
+    },
+  }
+
+  function quote(fee: bigint) {
+    vi.spyOn(
+      WalletAccountEvmErc4337.prototype as unknown as {
+        _prepareForSend(): Promise<{ fee: bigint }>
+      },
+      '_prepareForSend'
+    ).mockResolvedValue({ fee })
+    return vi
+      .spyOn(
+        WalletAccountEvmErc4337.prototype as unknown as {
+          _sendUserOperation(): Promise<string>
+        },
+        '_sendUserOperation'
+      )
+      .mockResolvedValue(USER_OP_HASH)
+  }
+
+  it('refuses a quote above the cap and sends nothing', async () => {
+    const send = quote(MAX_FEE + 1n)
+    const error = await withSafeAccount(
+      MNEMONIC,
+      tokenNetwork,
+      (account) => account.sendCalls([CALL]),
+      { policies: [policy('ALLOW')] }
+    ).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).name).toBe('MaximumFeeExceededError')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('sends a quote equal to the cap and reports the fee', async () => {
+    const send = quote(MAX_FEE)
+    await expect(
+      withSafeAccount(
+        MNEMONIC,
+        tokenNetwork,
+        (account) => account.sendCalls([CALL]),
+        { policies: [policy('ALLOW')] }
+      )
+    ).resolves.toEqual({ userOpHash: USER_OP_HASH, fee: MAX_FEE })
+    expect(send).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -367,6 +442,53 @@ describe('waitForUserOperation', () => {
     })
     expect(calls).toBe(3)
   })
+
+  it('clamps pollMs to at least 500 ms between lookups', async () => {
+    const stamps: number[] = []
+    stub = await startRpcStub((request) => {
+      if (request.method !== 'eth_getUserOperationReceipt') return chainOnly(request)
+      stamps.push(Date.now())
+      return stamps.length < 3 ? null : receipt(true)
+    })
+    await expect(
+      waitForUserOperation({ ...input(stub.url), pollMs: 0, timeoutMs: 5000 })
+    ).resolves.toMatchObject({ status: 'confirmed' })
+    expect(stamps).toHaveLength(3)
+    // Timer jitter can shave a few ms off a 500 ms sleep.
+    expect(stamps[1]! - stamps[0]!).toBeGreaterThanOrEqual(480)
+    expect(stamps[2]! - stamps[1]!).toBeGreaterThanOrEqual(480)
+  })
+
+  it('fails after 5 consecutive receipt errors instead of waiting for the timeout', async () => {
+    let calls = 0
+    stub = await startRpcStub((request) => {
+      if (request.method !== 'eth_getUserOperationReceipt') return chainOnly(request)
+      calls += 1
+      throw new Error('bundler unreachable')
+    })
+    const started = Date.now()
+    await expect(
+      waitForUserOperation({ ...input(stub.url), timeoutMs: 60_000 })
+    ).resolves.toEqual({ status: 'failed' })
+    expect(calls).toBe(5)
+    expect(Date.now() - started).toBeLessThan(10_000)
+  }, 15_000)
+
+  it('does not count errors separated by a successful lookup as consecutive', async () => {
+    let calls = 0
+    stub = await startRpcStub((request) => {
+      if (request.method !== 'eth_getUserOperationReceipt') return chainOnly(request)
+      calls += 1
+      // 4 errors, a null receipt (the bundler answered), 4 errors, then the receipt.
+      if (calls === 5) return null
+      if (calls === 10) return receipt(true)
+      throw new Error('hiccup')
+    })
+    await expect(
+      waitForUserOperation({ ...input(stub.url), timeoutMs: 60_000 })
+    ).resolves.toMatchObject({ status: 'confirmed' })
+    expect(calls).toBe(10)
+  }, 15_000)
 
   it('times out without a receipt', async () => {
     stub = await startRpcStub((request) => {

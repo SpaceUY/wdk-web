@@ -1,0 +1,57 @@
+# @spaceuy/wdk-web-passkey
+
+Passkey + PRF, the encrypted seed format and a local store for the encrypted seed. No runtime dependencies. It runs in the signer page; your site never imports it. See the [root README](../../README.md) for the format and the vector.
+
+Version 0.2.0, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-passkey": "workspace:*"`).
+
+## Seed format
+
+```ts
+import { decryptSeed, encryptSeed, prfSalt, seedFormatFromNamespace } from '@spaceuy/wdk-web-passkey'
+
+const format = seedFormatFromNamespace('acme-wdk') // never change it once users have wallets
+// { prfLabel: 'acme-wdk-seed-v1', hkdfSalt: 'acme-wdk', hkdfInfo: 'acme-wdk-seed-wrap-v1' }
+
+const salt = await prfSalt(format) // the PRF input: sha256(prfLabel)
+const encrypted = await encryptSeed(phrase, prfOutput, format) // "v1.<iv>.<ciphertext+tag>"
+const phraseAgain = await decryptSeed(encrypted, prfOutput, format)
+```
+
+`prfOutput` is the passkey's 32 PRF bytes (`ArrayBuffer` or `Uint8Array`). `encryptSeed` takes an optional fourth argument, the IV, for known-answer tests only. `decryptSeed` throws `WrongPasskeyError` for another passkey or format and `InvalidSeedFormatError` for a malformed value.
+
+## Passkeys
+
+| Function | |
+|---|---|
+| `detectPasskeySupport()` | `{ supported: true }` or `{ supported: false, reason }` with `reason` one of `no-webauthn`, `insecure-context`, `no-platform-authenticator`, `no-prf`. |
+| `createPasskey({ rpId, rpName, label, salt })` | Creates a discoverable passkey; returns `{ credentialId, prfOutputAtCreate? }` (Safari returns the PRF output at creation, Chrome does not). |
+| `getPrfOutput({ rpId, salt, credentialId? })` | One passkey prompt; returns the 32 PRF bytes. With `credentialId`, only that passkey is offered. |
+
+Errors are `PasskeyError` with a `code`: `cancelled`, `not-allowed`, `already-exists`, `no-prf`, `unsupported`, `unknown`. The PRF output is never stored, and the browser's copy is zeroed after it is read.
+
+## Seed lifecycle
+
+```ts
+import {
+  createIndexedDbSeedStore, createMnemonic, deleteMnemonic, readMnemonic, seedFormatFromNamespace,
+} from '@spaceuy/wdk-web-passkey'
+import { generateMnemonic } from '@spaceuy/wdk-web-core/signer' // any function that returns a phrase works
+
+const format = seedFormatFromNamespace('acme-wdk')
+const store = createIndexedDbSeedStore() // database "wdk-web-passkey"; { dbName } to change it
+
+// Creates the passkey, then generates the phrase and encrypts it. `generate` runs only after the passkey exists.
+const { mnemonic, encryptedSeed } = await createMnemonic({
+  format, rpId: location.hostname, rpName: 'Acme', label: 'ana@example.com', generate: () => generateMnemonic(),
+})
+await store.put(safeAddress, encryptedSeed)
+
+// One passkey prompt; the phrase lives only in the returned string.
+const phrase = await readMnemonic({ format, rpId: location.hostname, encryptedSeed: (await store.get(safeAddress))! })
+
+await deleteMnemonic({ store, safeAddress }) // drops the local copy; the passkey stays in the OS
+```
+
+`EncryptedSeedStore` is `{ get, put, delete }`, keyed by the Safe address (lowercased). `put` accepts only a well-formed encrypted seed. Implement the type to keep seeds somewhere else.
+
+The wipe of the PRF bytes happens on every exit. The mnemonic is never logged, stored or put in an error here.

@@ -92,6 +92,10 @@ export type WdkWeb = {
 }
 
 const DEFAULT_CREATE_TIMEOUT_MS = 300_000
+const MIN_CREATE_TIMEOUT_MS = 1_000
+const MAX_CREATE_TIMEOUT_MS = 1_800_000
+// How long a dialog request waits for the signer's `ready` before giving up.
+const READY_TIMEOUT_MS = 30_000
 const POPUP_POLL_MS = 500
 const POPUP_NAME = 'wdk-signer'
 const POPUP_FEATURES = 'popup,width=460,height=680'
@@ -210,6 +214,20 @@ function parseSignerOrigin(value: unknown): string {
   throw new WdkWebError('failed', 'invalid signer origin')
 }
 
+// A finite number inside the allowed range, or the default: an out-of-range
+// value would make setTimeout fire at once or after a wrapped delay.
+function resolveCreateTimeout(value: unknown): number {
+  if (
+    typeof value === 'number' &&
+    Number.isFinite(value) &&
+    value >= MIN_CREATE_TIMEOUT_MS &&
+    value <= MAX_CREATE_TIMEOUT_MS
+  ) {
+    return value
+  }
+  return DEFAULT_CREATE_TIMEOUT_MS
+}
+
 function requireBody(): HTMLElement {
   const body = typeof document === 'undefined' ? null : document.body
   if (!body) throw new WdkWebError('failed', 'document body is not available')
@@ -240,7 +258,7 @@ function encodeTransfer(to: unknown, amount: unknown): string | null {
 export function createWdkWeb(options: WdkWebOptions): WdkWeb {
   const signerOrigin = parseSignerOrigin(options?.signerOrigin)
   const body = requireBody()
-  const createTimeoutMs = options.createTimeoutMs ?? DEFAULT_CREATE_TIMEOUT_MS
+  const createTimeoutMs = resolveCreateTimeout(options.createTimeoutMs)
   const defaultTag = DEFAULT_RESOLVED_LOCALE.tag
   const title = signerTitle(options.name)
 
@@ -436,6 +454,13 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
         request.settler.resolve()
         return
       case 'rejected':
+        if (request.kind === 'execute' && request.userOpHash !== null) {
+          // The operation already left: keep its hash instead of an error.
+          current = null
+          hideDialog()
+          endRequest(request, rejectionError(message))
+          return
+        }
         failRequest(request, rejectionError(message))
         return
     }
@@ -532,8 +557,19 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     message: HostToSigner,
     getAccessToken: (() => Promise<string>) | undefined
   ): Promise<void> {
+    let readyTimer: ReturnType<typeof setTimeout> | undefined
     try {
-      const info = await ready.promise
+      const timedOut = new Promise<never>((_, reject) => {
+        readyTimer = setTimeout(() => {
+          reject(new WdkWebError('timeout', 'the signer did not become ready'))
+        }, READY_TIMEOUT_MS)
+      })
+      let info: ReadyInfo
+      try {
+        info = await Promise.race([ready.promise, timedOut])
+      } finally {
+        clearTimeout(readyTimer)
+      }
       if (current !== request) return
       if (!info.supported) {
         throw new WdkWebError(
@@ -553,6 +589,9 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
           throw new WdkWebError('failed', 'could not get the access token')
         }
         if (current !== request) return
+        // The validator treats an absent token as fine: the getter must
+        // really have produced one.
+        if (typeof accessToken !== 'string') throw invalidRequest()
         outgoing = parseHostToSigner({ ...message, accessToken })
         if (!outgoing) throw invalidRequest()
       }
@@ -606,7 +645,10 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     void runRequest(
       request,
       message,
-      getAccessToken as (() => Promise<string>) | undefined
+      // A request that carries its encrypted seed needs no token.
+      encryptedSeed === undefined
+        ? (getAccessToken as (() => Promise<string>) | undefined)
+        : undefined
     )
     return settler.promise
   }
@@ -667,6 +709,18 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
       return Promise.reject(invalidRequest())
     }
     const { label, getChallenge, locale } = input
+    // Checked before the popup opens or the challenge is fetched: the same
+    // rule the signer applies, with a placeholder challenge.
+    if (
+      !parseHostToSigner({
+        v: PROTOCOL_VERSION,
+        type: 'create-context',
+        label,
+        challenge: { message: 'x', nonce: 'x' },
+      })
+    ) {
+      return Promise.reject(invalidRequest())
+    }
     if (pendingCreate) {
       // A second window.open would navigate the popup during a passkey ceremony.
       try {

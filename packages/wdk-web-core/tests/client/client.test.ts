@@ -603,6 +603,168 @@ describe('execute', () => {
       await expect(result).rejects.toMatchObject({ code: 'invalid-request' })
     }
   })
+
+  it('does not ask for a token when an encrypted seed is also given', async () => {
+    const harness = setup()
+    web = harness.web
+    emit(harness.frameWindow, READY)
+    const getAccessToken = vi.fn().mockResolvedValue('token')
+    void web
+      .execute({
+        calls: [CALL],
+        expectedAddress: SAFE,
+        encryptedSeed: SEED,
+        getAccessToken,
+      })
+      .catch(() => undefined)
+    await flush()
+    expect(getAccessToken).not.toHaveBeenCalled()
+    const message = lastPosted(harness.framePost)
+    expect(message).toMatchObject({ type: 'execute-request', encryptedSeed: SEED })
+    expect(message).not.toHaveProperty('accessToken')
+  })
+
+  it.each([
+    ['signMessage', (web: WdkWeb, extra: object) =>
+      web.signMessage({ message: 'hello', expectedAddress: SAFE, ...extra })],
+    ['revealRecoveryPhrase', (web: WdkWeb, extra: object) =>
+      web.revealRecoveryPhrase({ expectedAddress: SAFE, ...extra })],
+  ])('%s does not ask for a token when an encrypted seed is also given', async (_, call) => {
+    const harness = setup()
+    web = harness.web
+    emit(harness.frameWindow, READY)
+    const getAccessToken = vi.fn().mockResolvedValue('token')
+    void call(web, { encryptedSeed: SEED, getAccessToken }).catch(() => undefined)
+    await flush()
+    expect(getAccessToken).not.toHaveBeenCalled()
+    expect(lastPosted(harness.framePost)).not.toHaveProperty('accessToken')
+  })
+
+  it.each([
+    ['a number', 5],
+    ['an empty string', ''],
+    ['an oversized string', 'x'.repeat(4097)],
+    ['undefined', undefined],
+    ['an object', { secret: 'leak-me' }],
+  ])('rejects invalid-request without posting or echoing when the token is %s', async (_, value) => {
+    const harness = setup()
+    web = harness.web
+    emit(harness.frameWindow, READY)
+    const error = await web
+      .execute({
+        calls: [CALL],
+        expectedAddress: SAFE,
+        getAccessToken: vi.fn().mockResolvedValue(value as never),
+      })
+      .catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(WdkWebError)
+    expect((error as WdkWebError).code).toBe('invalid-request')
+    expect((error as WdkWebError).message).not.toContain('leak-me')
+    expect((error as WdkWebError).message).not.toContain('xxxx')
+    expect(harness.framePost).not.toHaveBeenCalled()
+    expect(getDialog().open).toBe(false)
+  })
+
+  it('resolves pending with the known hash when a rejection follows execute-sent', async () => {
+    const harness = setup()
+    web = harness.web
+    const { id, settled } = await startExecute(harness)
+    emit(harness.frameWindow, sent(id))
+    emit(harness.frameWindow, { v: 1, type: 'rejected', id, code: 'failed', reason: 'late' })
+    await expect(settled).resolves.toEqual({
+      value: { userOpHash: HASH, status: 'pending' },
+    })
+    expect(getDialog().open).toBe(false)
+  })
+
+  it('still rejects with the mapped code when the rejection comes before execute-sent', async () => {
+    const harness = setup()
+    web = harness.web
+    const { id, settled } = await startExecute(harness)
+    emit(harness.frameWindow, { v: 1, type: 'rejected', id, code: 'denied-by-policy', reason: 'no' })
+    await expect(settled).resolves.toMatchObject({ error: { code: 'denied' } })
+  })
+})
+
+describe('waiting for the signer', () => {
+  const calls: [string, (web: WdkWeb) => Promise<unknown>][] = [
+    ['execute', (web: WdkWeb) =>
+      web.execute({ calls: [CALL], expectedAddress: SAFE, encryptedSeed: SEED })],
+    ['signMessage', (web: WdkWeb) =>
+      web.signMessage({ message: 'hello', expectedAddress: SAFE, encryptedSeed: SEED })],
+    ['revealRecoveryPhrase', (web: WdkWeb) =>
+      web.revealRecoveryPhrase({ expectedAddress: SAFE, encryptedSeed: SEED })],
+    ['sendTransfer', (web: WdkWeb) =>
+      web.sendTransfer({
+        token: TOKEN,
+        to: RECIPIENT,
+        amount: 1n,
+        expectedAddress: SAFE,
+        encryptedSeed: SEED,
+      })],
+  ]
+
+  it.each(calls)('%s rejects timeout after 30 s without a ready and closes the dialog', async (_, call) => {
+    vi.useFakeTimers()
+    const harness = setup()
+    web = harness.web
+    const settled = settle(call(web))
+    await vi.advanceTimersByTimeAsync(29_999)
+    let done = false
+    void settled.then(() => {
+      done = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(settled).resolves.toMatchObject({ error: { code: 'timeout' } })
+    expect(getDialog().open).toBe(false)
+    expect(harness.framePost).not.toHaveBeenCalled()
+  })
+
+  it('does not time out once the signer is ready', async () => {
+    vi.useFakeTimers()
+    const harness = setup()
+    web = harness.web
+    const getAccessToken = vi.fn().mockResolvedValue('token')
+    const settled = settle(
+      web.execute({ calls: [CALL], expectedAddress: SAFE, getAccessToken })
+    )
+    await vi.advanceTimersByTimeAsync(10_000)
+    emit(harness.frameWindow, READY)
+    await vi.advanceTimersByTimeAsync(60_000)
+    let done = false
+    void settled.then(() => {
+      done = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toBe(false)
+    expect(getDialog().open).toBe(true)
+    expect(lastPosted(harness.framePost)).toMatchObject({ type: 'execute-request' })
+  })
+
+  it('a replaced request keeps no timer that rejects the new one early', async () => {
+    vi.useFakeTimers()
+    const harness = setup()
+    web = harness.web
+    const first = settle(
+      web.signMessage({ message: 'one', expectedAddress: SAFE, encryptedSeed: SEED })
+    )
+    await vi.advanceTimersByTimeAsync(20_000)
+    const second = settle(
+      web.signMessage({ message: 'two', expectedAddress: SAFE, encryptedSeed: SEED })
+    )
+    await expect(first).resolves.toMatchObject({ error: { code: 'rejected' } })
+    await vi.advanceTimersByTimeAsync(15_000)
+    let done = false
+    void second.then(() => {
+      done = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(done).toBe(false)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await expect(second).resolves.toMatchObject({ error: { code: 'timeout' } })
+  })
 })
 
 describe('one request at a time', () => {
@@ -1361,6 +1523,91 @@ describe('createWallet', () => {
       .createWallet({ label: 'wallet', getChallenge: vi.fn().mockResolvedValue(challenge) })
       .catch(() => undefined)
     expect(open).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['an empty label', ''],
+    ['a blank label', '   '],
+    ['an oversized label', 'x'.repeat(65)],
+    ['a label with a control character', 'bell\u0007'],
+    ['a label that is not a string', 5],
+  ])('rejects invalid-request before opening the popup or asking for a challenge for %s', async (_, label) => {
+    ;({ web } = setup())
+    const open = mockOpen(fakePopup())
+    const getChallenge = vi.fn().mockResolvedValue(challenge)
+    await expect(
+      web.createWallet({ label: label as string, getChallenge })
+    ).rejects.toMatchObject({ code: 'invalid-request' })
+    expect(open).not.toHaveBeenCalled()
+    expect(getChallenge).not.toHaveBeenCalled()
+  })
+
+  it('an invalid label does not make the next create busy', async () => {
+    ;({ web } = setup())
+    const open = mockOpen(fakePopup())
+    await web
+      .createWallet({ label: '', getChallenge: vi.fn().mockResolvedValue(challenge) })
+      .catch(() => undefined)
+    void web
+      .createWallet({ label: 'wallet', getChallenge: vi.fn().mockResolvedValue(challenge) })
+      .catch(() => undefined)
+    expect(open).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores a ready and a wallet-created that come from the dialog frame', async () => {
+    ;({ web } = setup())
+    const harness = { frameWindow: getFrame().contentWindow as Window }
+    const popup = fakePopup()
+    mockOpen(popup)
+    const getChallenge = vi.fn().mockResolvedValue(challenge)
+    let done = false
+    void web.createWallet({ label: 'wallet', getChallenge }).then(
+      () => {
+        done = true
+      },
+      () => {
+        done = true
+      }
+    )
+    emit(harness.frameWindow, READY)
+    emit(harness.frameWindow, walletCreated)
+    emit(harness.frameWindow, { v: 1, type: 'rejected', code: 'cancelled', reason: 'no' })
+    await flush()
+    expect(getChallenge).not.toHaveBeenCalled()
+    expect(done).toBe(false)
+    expect(popup.postMessage).not.toHaveBeenCalled()
+    expect(popup.close).not.toHaveBeenCalled()
+  })
+
+  it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY, 999, 1_800_001, 2 ** 31, '5000'])(
+    'falls back to the default timeout for createTimeoutMs %j',
+    async (value) => {
+      vi.useFakeTimers()
+      web = createWdkWeb({ signerOrigin: ORIGIN, createTimeoutMs: value as number })
+      const popup = fakePopup()
+      mockOpen(popup)
+      const settled = settle(
+        web.createWallet({ label: 'wallet', getChallenge: vi.fn().mockResolvedValue(challenge) })
+      )
+      await vi.advanceTimersByTimeAsync(299_999)
+      expect(popup.close).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await expect(settled).resolves.toMatchObject({ error: { code: 'timeout' } })
+    }
+  )
+
+  it.each([1000, 1_800_000])('honours createTimeoutMs %i at the edge of the range', async (value) => {
+    vi.useFakeTimers()
+    web = createWdkWeb({ signerOrigin: ORIGIN, createTimeoutMs: value })
+    const popup = fakePopup()
+    mockOpen(popup)
+    const settled = settle(
+      web.createWallet({ label: 'wallet', getChallenge: vi.fn().mockResolvedValue(challenge) })
+    )
+    await vi.advanceTimersByTimeAsync(value - 1)
+    expect(popup.close).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(settled).resolves.toMatchObject({ error: { code: 'timeout' } })
   })
 
   it('does not touch the dialog', async () => {

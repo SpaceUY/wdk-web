@@ -40,7 +40,19 @@ export function offlineNetwork(chainId: number): NetworkConfig {
   }
 }
 
+// The wallet library has no entry point option: it always targets EntryPoint v0.7. Refuse any
+// other address instead of silently ignoring it. The message is fixed and carries no input.
+function assertEntryPointV07(entryPointAddress: string): void {
+  if (
+    typeof entryPointAddress !== 'string' ||
+    entryPointAddress.toLowerCase() !== ENTRY_POINT_V07.toLowerCase()
+  ) {
+    throw new Error('Unsupported entry point: only EntryPoint v0.7 is supported.')
+  }
+}
+
 export function toWdkConfig(network: NetworkConfig): EvmErc4337WalletConfig {
+  assertEntryPointV07(network.entryPointAddress)
   const common = {
     chainId: network.chainId,
     provider: network.rpcUrl,

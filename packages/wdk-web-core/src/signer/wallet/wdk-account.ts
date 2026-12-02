@@ -124,6 +124,12 @@ export function predictSafeAddress(
   )
 }
 
+// A bundler that answers with an error this many times in a row is not going to answer: report
+// `failed` instead of making the user wait for the whole timeout.
+const MAX_CONSECUTIVE_RECEIPT_ERRORS = 5
+// Floor for the polling interval, so a zero or tiny `pollMs` cannot hammer the bundler.
+const MIN_POLL_MS = 500
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
@@ -141,17 +147,29 @@ export async function waitForUserOperation(input: {
     toWdkConfig(input.network)
   )
   const deadline = Date.now() + input.timeoutMs
+  const pollMs = Math.max(
+    Number.isFinite(input.pollMs) ? input.pollMs : MIN_POLL_MS,
+    MIN_POLL_MS
+  )
+  let consecutiveErrors = 0
   while (Date.now() < deadline) {
-    const receipt = await reader
-      .getUserOperationReceipt(input.userOpHash)
-      .catch(() => null)
+    let receipt: Awaited<ReturnType<typeof reader.getUserOperationReceipt>> | undefined
+    try {
+      receipt = await reader.getUserOperationReceipt(input.userOpHash)
+      consecutiveErrors = 0
+    } catch {
+      consecutiveErrors += 1
+      if (consecutiveErrors >= MAX_CONSECUTIVE_RECEIPT_ERRORS) {
+        return { status: 'failed' }
+      }
+    }
     if (receipt) {
       return {
         status: receipt.success ? 'confirmed' : 'failed',
         txHash: receipt.receipt.transactionHash,
       }
     }
-    await sleep(input.pollMs)
+    await sleep(Math.min(pollMs, Math.max(deadline - Date.now(), 0)))
   }
   return { status: 'timeout' }
 }

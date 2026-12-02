@@ -84,6 +84,48 @@ describe('toWdkConfig', () => {
   })
 })
 
+describe('toWdkConfig entry point', () => {
+  const sponsored = { ...base, gas: { mode: 'sponsored' } } as const
+
+  it('accepts EntryPoint v0.7 in any letter case', () => {
+    for (const entryPointAddress of [
+      '0x0000000071727De22E5E9d8BAf0edAc6f37da032',
+      '0x0000000071727de22e5e9d8baf0edac6f37da032',
+      '0x0000000071727DE22E5E9D8BAF0EDAC6F37DA032',
+    ]) {
+      expect(() => toWdkConfig({ ...sponsored, entryPointAddress })).not.toThrow()
+    }
+  })
+
+  it('refuses any other entry point with a fixed message', () => {
+    const v06 = '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789'
+    for (const entryPointAddress of [v06, '', '0x', `${base.entryPointAddress}00`]) {
+      let message = ''
+      try {
+        toWdkConfig({ ...sponsored, entryPointAddress })
+      } catch (error) {
+        message = (error as Error).message
+      }
+      expect(message).toBe('Unsupported entry point: only EntryPoint v0.7 is supported.')
+    }
+  })
+
+  it('refuses another entry point in token mode too', () => {
+    expect(() =>
+      toWdkConfig({
+        ...base,
+        entryPointAddress: '0x5FF137D4b0FDCD49DcA30c7CF57E578a026d2789',
+        gas: {
+          mode: 'token',
+          paymasterAddress: '0x1111111111111111111111111111111111111111',
+          paymasterToken: '0x2222222222222222222222222222222222222222',
+          maxFee: 1n,
+        },
+      })
+    ).toThrow('Unsupported entry point')
+  })
+})
+
 describe('offlineNetwork', () => {
   it('keeps the chain and uses the 0.3.0 Safe modules', () => {
     const network = offlineNetwork(84532)

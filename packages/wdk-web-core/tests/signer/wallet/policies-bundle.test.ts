@@ -18,6 +18,7 @@ describe('@tetherto/wdk-policies browser bundle', () => {
   it('builds with Vite for the browser without Node built-ins', async () => {
     const builtinImports: string[] = []
     const resolvedPolicies: string[] = []
+    const bundledModules: string[] = []
     const warnings: string[] = []
 
     const probe: Plugin = {
@@ -43,6 +44,7 @@ describe('@tetherto/wdk-policies browser bundle', () => {
         ].join('\n')
       },
       moduleParsed(info) {
+        bundledModules.push(info.id)
         if (info.id.includes('/@tetherto/wdk-policies/')) resolvedPolicies.push(info.id)
       },
     }
@@ -72,6 +74,9 @@ describe('@tetherto/wdk-policies browser bundle', () => {
 
     expect(builtinImports).toEqual([])
     expect(warnings.filter((message) => /externalized|browser compatibility|node:/i.test(message))).toEqual([])
+    // No `bare-*` runtime package may enter the browser bundle, whoever imports it.
+    expect(bundledModules.length).toBeGreaterThan(50)
+    expect(bundledModules.filter((id) => /node_modules\/(\.pnpm\/)?bare-/.test(id))).toEqual([])
     expect(code).not.toContain('__vite-browser-external')
     expect(code).not.toContain('bare-node-runtime')
     expect(code).toContain('PolicyViolationError')

@@ -435,6 +435,46 @@ describe('runtime execute flow: the stored seed', () => {
     expect(store.delete).not.toHaveBeenCalled()
   })
 
+  // Review I-A: the realistic stale copy was sealed by an older passkey (or is
+  // unreadable). It fails at decryption, not at the Safe check, and must still
+  // be reloaded from the source and replaced once the reload opens the Safe.
+  it.each([
+    ['sealed by an older passkey', SEED_FOR_OTHER_PASSKEY],
+    ['unreadable', 'not-a-seed'],
+  ])(
+    'a stored copy %s is reloaded from the source and replaced after the reload opened the Safe',
+    async (_name, staleSeed) => {
+      const store = createMemoryStore({ [SAFE]: staleSeed })
+      const backend = { load: vi.fn(async () => ENCRYPTED_SEED) }
+      const h = start({ seedSource: cached(backend, store), seedStore: store })
+      const seenAtOpen: (string | undefined)[] = []
+      const sentCalls: unknown[] = []
+      h.wallet.withSafeAccount.mockImplementation(async (mnemonic, _n, fn) => {
+        seenAtOpen.push(store.map.get(SAFE))
+        return fn({
+          address: mnemonic === MNEMONIC ? SAFE : OTHER_SAFE,
+          sendCalls: async (calls: unknown) => {
+            sentCalls.push(calls)
+            return { userOpHash: USER_OP_HASH }
+          },
+        })
+      })
+      h.send(executeRequest())
+      await until(() => terminals(h.posted).length === 1)
+      expect(terminals(h.posted)[0]?.type).toBe('execute-status')
+      expect(h.passkey.getPrf).toHaveBeenCalledTimes(1)
+      expect(backend.load).toHaveBeenCalledTimes(1)
+      expect(sentCalls).toEqual([[TRANSFER_CALL]])
+      // The stale copy never reached a wallet; the store still held it when
+      // the reloaded seed opened the Safe.
+      expect(seenAtOpen).toEqual([staleSeed])
+      expect(store.put).toHaveBeenCalledTimes(1)
+      expect(store.put).toHaveBeenCalledWith(SAFE, ENCRYPTED_SEED)
+      expect(store.map.get(SAFE)).toBe(ENCRYPTED_SEED)
+      expect(store.delete).not.toHaveBeenCalled()
+    }
+  )
+
   it('a store miss stores the loaded seed only once it opened the expected Safe', async () => {
     const store = createMemoryStore()
     const backend = { load: vi.fn(async () => SEED_FOR_OTHER_WALLET) }

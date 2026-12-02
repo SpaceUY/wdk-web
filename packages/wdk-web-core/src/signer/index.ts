@@ -35,3 +35,11 @@ export type {
   ResultStatus,
   SignerUi,
 } from './ui-port.js'
+export {
+  SeedUnavailableError,
+  cached,
+  fromRequest,
+  startSignerRuntime,
+} from './runtime/index.js'
+export type { SignerRuntimeDeps } from './runtime/index.js'
+export type { SeedRequest, SeedSource } from '../protocol/index.js'

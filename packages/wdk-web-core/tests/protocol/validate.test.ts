@@ -515,9 +515,11 @@ describe('parseSignerToHost field checks', () => {
 
 describe('display text rules', () => {
   const forbidden = [
-    '\u0000', '\u0001', '\t', '\r', '\n', '\u001f', '\u007f', '‪', '‮', '⁦', '⁩',
+    '\u0000', '\u0001', '\t', '\r', '\n', '\u001f', '\u007f', '\u202a', '\u202e', '\u2066', '\u2069',
+    '\u2028', '\u2029', '\u200e', '\u200f', '\u061c', '\u200b', '\u200c', '\u200d', '\ufeff',
+    '\u0080', '\u0085', '\u009f', '\ud800', '\udc00',
   ]
-  const allowed = [' ', ' ', '⁥', '⁪', '\u0080', 'é', '😀']
+  const allowed = ['\u202f', '\u00a0', '\u2065', '\u206a', 'é', '😀']
   const withChallenge = (challenge: Message) => ({ ...validCreate(), challenge })
 
   it('rejects a blank label', () => {
@@ -578,5 +580,437 @@ describe('display text rules', () => {
       const challenge = { message: `a${character}b`, nonce: `n${character}` }
       expect(parseHostToSigner(withChallenge(challenge))).toMatchObject({ challenge })
     }
+  })
+})
+
+
+const bytesOf = (text: string) => new TextEncoder().encode(text).length
+const lonelySurrogate = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/
+
+describe('32-byte messages (D18)', () => {
+  // Every string below encodes to exactly 32 bytes in UTF-8.
+  const thirtyTwoBytes = [
+    'a'.repeat(32),
+    `${'a'.repeat(31)}\n`.replace('\n', 'b'),
+    'é'.repeat(16),
+    `${'€'.repeat(10)}ab`,
+    '😀'.repeat(8),
+    `line one\nline two\nline three!!!!`,
+  ]
+
+  it('has the fixtures it claims', () => {
+    for (const message of thirtyTwoBytes) expect(bytesOf(message)).toBe(32)
+  })
+
+  it.each(thirtyTwoBytes)('refuses a sign message of 32 bytes: %j', (message) => {
+    expect(parseHostToSigner({ ...validSign(), message })).toBeNull()
+    expect(parseHostToSignerWithId({ ...validSign(), message })).toEqual({
+      invalidId: 'req_2',
+    })
+  })
+
+  it.each(thirtyTwoBytes)('refuses a challenge message of 32 bytes: %j', (message) => {
+    const request = { ...validCreate(), challenge: { message, nonce: 'n' } }
+    expect(parseHostToSigner(request)).toBeNull()
+    expect(parseHostToSignerWithId(request)).toBeNull()
+  })
+
+  it('still accepts 31 and 33 bytes', () => {
+    for (const message of ['a'.repeat(31), 'a'.repeat(33), 'é'.repeat(15) + 'a', '😀'.repeat(8) + 'a']) {
+      expect(bytesOf(message)).not.toBe(32)
+      expect(parseHostToSigner({ ...validSign(), message })).toMatchObject({ message })
+      expect(
+        parseHostToSigner({ ...validCreate(), challenge: { message, nonce: 'n' } })
+      ).toMatchObject({ challenge: { message } })
+    }
+  })
+
+  it('counts bytes, not characters', () => {
+    // 32 characters but 64 bytes, and 16 characters that are 32 bytes.
+    expect(parseHostToSigner({ ...validSign(), message: 'é'.repeat(32) })).not.toBeNull()
+    expect(parseHostToSigner({ ...validSign(), message: 'é'.repeat(16) })).toBeNull()
+  })
+
+  it('does not apply to the nonce or the label', () => {
+    const challenge = { message: 'sign this', nonce: 'n'.repeat(32) }
+    expect(parseHostToSigner({ ...validCreate(), challenge })).not.toBeNull()
+    expect(parseHostToSigner({ ...validCreate(), label: 'l'.repeat(32) })).not.toBeNull()
+  })
+})
+
+describe('messages must show something', () => {
+  const blank = [
+    ' ',
+    ' '.repeat(40),
+    '\n',
+    '\n \n',
+    ' ',
+    '　 ',
+    '⁠',
+    '­',
+    '⁠ ­',
+    '​',
+    '​‌‍',
+    '﻿',
+  ]
+
+  it.each(blank)('refuses a sign message of only blanks: %j', (message) => {
+    expect(parseHostToSigner({ ...validSign(), message })).toBeNull()
+    expect(parseHostToSignerWithId({ ...validSign(), message })).toEqual({
+      invalidId: 'req_2',
+    })
+  })
+
+  it.each(blank)('refuses a challenge message of only blanks: %j', (message) => {
+    const request = { ...validCreate(), challenge: { message, nonce: 'n' } }
+    expect(parseHostToSigner(request)).toBeNull()
+  })
+
+  it.each(blank)('refuses a label of only blanks (not trim based): %j', (label) => {
+    expect(parseHostToSigner({ ...validCreate(), label })).toBeNull()
+  })
+
+  it('accepts a message that has visible text among blanks', () => {
+    for (const message of [' a ', '\nhi\n', ' x ', 'a⁠b']) {
+      expect(parseHostToSigner({ ...validSign(), message })).toMatchObject({ message })
+    }
+  })
+})
+
+describe('display fields refuse invisible and reordering characters', () => {
+  const hidden: [string, string][] = [
+    ['line separator', ' '],
+    ['paragraph separator', ' '],
+    ['left-to-right mark', '‎'],
+    ['right-to-left mark', '‏'],
+    ['arabic letter mark', '؜'],
+    ['zero width space', '​'],
+    ['zero width non-joiner', '‌'],
+    ['zero width joiner', '‍'],
+    ['byte order mark', '﻿'],
+    ['C1 start', '\u0080'],
+    ['C1 next line', '\u0085'],
+    ['C1 end', '\u009f'],
+    ['lone high surrogate', '\ud83d'],
+    ['lone low surrogate', '\ude00'],
+  ]
+  const fields: [string, (text: string) => Message][] = [
+    ['label', (text) => ({ ...validCreate(), label: `a${text}b` })],
+    [
+      'challenge message',
+      (text) => ({ ...validCreate(), challenge: { message: `a${text}b`, nonce: 'n' } }),
+    ],
+    [
+      'challenge nonce',
+      (text) => ({ ...validCreate(), challenge: { message: 'm', nonce: `a${text}b` } }),
+    ],
+    ['sign message', (text) => ({ ...validSign(), message: `a${text}b` })],
+  ]
+
+  for (const [field, make] of fields) {
+    it.each(hidden)(`${field}: refuses a %s`, (_name, text) => {
+      expect(parseHostToSigner(make(text))).toBeNull()
+    })
+  }
+
+  it('refuses a lone surrogate at the start and the end', () => {
+    for (const message of ['\ud83dabc', 'abc\ud83d', '\ude00abc', 'abc\ude00', '\ude00\ud83d']) {
+      expect(parseHostToSigner({ ...validSign(), message })).toBeNull()
+    }
+  })
+
+  it('accepts a well formed surrogate pair', () => {
+    expect(parseHostToSigner({ ...validSign(), message: 'a😀b' })).not.toBeNull()
+    expect(parseHostToSigner({ ...validCreate(), label: '😀' })).not.toBeNull()
+  })
+
+  it('refuses these characters in requests that are otherwise valid, answering with the id', () => {
+    expect(parseHostToSignerWithId({ ...validSign(), message: 'a b' })).toEqual({
+      invalidId: 'req_2',
+    })
+  })
+})
+
+describe('encryptedSeed and accessToken shapes', () => {
+  const badSeeds = [
+    'v1.a\u0000.b',
+    '<script>',
+    'v2.a.b',
+    'v1.a',
+    'v1..b',
+    'v1.a.b.c',
+    'v1.a b.c',
+    'v1.a.b\n',
+    'v1.é.b',
+    'x'.repeat(10),
+  ]
+  const badTokens = ['a\r\nX: y\u0000', 'a b', ' ', 'é', 'a\u007f', 'a\nb', 'a\tb', ' ', 'a​b']
+  const goodTokens = ['!', '~', 'eyJhbGci.abc-def_ghi.xyz', 'a'.repeat(4096), '"quoted"', 'a=b&c=d']
+
+  it.each(requests)('%s: refuses a malformed encryptedSeed with the id', (_type, make) => {
+    for (const encryptedSeed of badSeeds) {
+      expect(parseHostToSigner({ ...make(), encryptedSeed })).toBeNull()
+      expect(parseHostToSignerWithId({ ...make(), encryptedSeed })).toEqual({
+        invalidId: make().id,
+      })
+    }
+  })
+
+  it.each(requests)('%s: refuses an accessToken that is not visible ASCII', (_type, make) => {
+    for (const accessToken of badTokens) {
+      expect(parseHostToSigner({ ...make(), accessToken })).toBeNull()
+      expect(parseHostToSignerWithId({ ...make(), accessToken })).toEqual({
+        invalidId: make().id,
+      })
+    }
+  })
+
+  it.each(requests)('%s: accepts visible ASCII tokens and a well formed seed', (_type, make) => {
+    for (const accessToken of goodTokens) {
+      expect(parseHostToSigner({ ...make(), accessToken })).toMatchObject({ accessToken })
+    }
+    expect(parseHostToSigner({ ...make(), encryptedSeed: SEED })).toMatchObject({
+      encryptedSeed: SEED,
+    })
+  })
+
+  it('refuses a token one character past the limit', () => {
+    expect(parseHostToSigner({ ...validReveal(), accessToken: 'a'.repeat(4097) })).toBeNull()
+  })
+})
+
+describe('fields are read as own properties only', () => {
+  const inherit = (prototype: object, own: Message): Message =>
+    Object.assign(Object.create(prototype), own)
+
+  it('does not take the type or the version from the prototype', () => {
+    expect(
+      parseHostToSigner(inherit({ v: 1, type: 'cancel-request' }, {}))
+    ).toBeNull()
+    expect(
+      parseHostToSigner(
+        inherit({ type: 'sign-message-request' }, {
+          v: 1,
+          id: 'req_2',
+          message: 'hi',
+          expectedAddress: OTHER,
+        })
+      )
+    ).toBeNull()
+    expect(parseHostToSigner(inherit({ v: 1 }, { type: 'cancel-request' }))).toBeNull()
+    expect(parseSignerToHost(inherit({ type: 'revealed' }, { v: 1, id: 'req_3' }))).toBeNull()
+  })
+
+  it('does not take an id from the prototype', () => {
+    const cancel = inherit({ id: 'inherited' }, { v: 1, type: 'cancel-request' })
+    expect(parseHostToSigner(cancel)).toEqual({ v: 1, type: 'cancel-request' })
+    expect(parseHostToSigner(cancel)).not.toHaveProperty('id')
+    const sign = inherit({ id: 'inherited' }, without(validSign(), ['id']))
+    expect(parseHostToSigner(sign)).toBeNull()
+    expect(parseHostToSignerWithId(sign)).toBeNull()
+  })
+
+  it('does not take required or optional fields from the prototype', () => {
+    const noAddress = inherit({ expectedAddress: OTHER }, without(validReveal(), ['expectedAddress']))
+    expect(parseHostToSignerWithId(noAddress)).toEqual({ invalidId: 'req_3' })
+    const reveal = inherit({ encryptedSeed: SEED, accessToken: 't' }, validReveal())
+    expect(parseHostToSigner(reveal)).toEqual(validReveal())
+  })
+
+  it('does not take nested fields from the prototype', () => {
+    const call = inherit({ to: ADDRESS }, { value: '0', data: '0x' })
+    expect(parseHostToSignerWithId({ ...validExecute(), calls: [call] })).toEqual({
+      invalidId: 'req_1-A',
+    })
+    const challenge = inherit({ nonce: 'n' }, { message: 'sign this' })
+    expect(parseHostToSigner({ ...validCreate(), challenge })).toBeNull()
+  })
+
+  it('survives a polluted Object.prototype', () => {
+    const pollution: Record<string, unknown> = {
+      id: 'polluted',
+      encryptedSeed: SEED,
+      accessToken: 'polluted',
+      locale: 'es',
+      type: 'reveal-request',
+    }
+    try {
+      Object.assign(Object.prototype, pollution)
+      expect(parseHostToSigner({ v: 1, type: 'cancel-request' })).toEqual({
+        v: 1,
+        type: 'cancel-request',
+      })
+      expect(parseHostToSigner(validReveal())).toEqual(validReveal())
+      expect(parseHostToSigner({ v: 1 })).toBeNull()
+      expect(parseSignerToHost({ v: 1, type: 'rejected', code: 'failed', reason: 'x' })).toEqual({
+        v: 1,
+        type: 'rejected',
+        code: 'failed',
+        reason: 'x',
+      })
+    } finally {
+      for (const key of Object.keys(pollution)) delete (Object.prototype as Record<string, unknown>)[key]
+    }
+  })
+
+  it('does not take call entries from a polluted Array.prototype', () => {
+    const sparse = new Array(1)
+    try {
+      ;(Array.prototype as unknown as Record<number, unknown>)[0] = validCall
+      expect(parseHostToSignerWithId({ ...validExecute(), calls: sparse })).toEqual({
+        invalidId: 'req_1-A',
+      })
+    } finally {
+      delete (Array.prototype as unknown as Record<number, unknown>)[0]
+    }
+  })
+
+  it('accepts null-prototype objects', () => {
+    const message = Object.assign(Object.create(null), validSign())
+    expect(parseHostToSigner(message)).toEqual(validSign())
+  })
+
+  it('never throws on an object whose getter throws', () => {
+    const hostile = { v: 1, type: 'reveal-request' } as Message
+    Object.defineProperty(hostile, 'id', {
+      enumerable: true,
+      get() {
+        throw new Error('boom')
+      },
+    })
+    expect(() => parseHostToSigner(hostile)).not.toThrow()
+    expect(parseHostToSigner(hostile)).toBeNull()
+    expect(() => parseHostToSignerWithId(hostile)).not.toThrow()
+    expect(() => parseSignerToHost(hostile)).not.toThrow()
+  })
+})
+
+describe('own __proto__ and constructor keys from JSON.parse', () => {
+  const parseJson = (text: string): unknown => JSON.parse(text)
+  const sign = (extra: string) =>
+    `{"v":1,"type":"sign-message-request","id":"req_2","message":"hi","expectedAddress":"${OTHER}",${extra}}`
+
+  it('refuses __proto__ and constructor as extra fields, answering with the id', () => {
+    for (const extra of ['"__proto__":{"id":"x"}', '"__proto__":null', '"constructor":{"prototype":{}}', '"constructor":1']) {
+      const data = parseJson(sign(extra))
+      expect(parseHostToSigner(data)).toBeNull()
+      expect(parseHostToSignerWithId(data)).toEqual({ invalidId: 'req_2' })
+    }
+  })
+
+  it('refuses them on a cancel-request and a create-context', () => {
+    expect(parseHostToSigner(parseJson('{"v":1,"type":"cancel-request","__proto__":{"id":"x"}}'))).toBeNull()
+    expect(parseHostToSigner(parseJson('{"v":1,"type":"cancel-request","constructor":{}}'))).toBeNull()
+    expect(
+      parseHostToSigner(
+        parseJson('{"v":1,"type":"create-context","label":"l","challenge":{"message":"m","nonce":"n"},"__proto__":{}}')
+      )
+    ).toBeNull()
+  })
+
+  it('refuses them inside challenge and call objects', () => {
+    expect(
+      parseHostToSigner(
+        parseJson('{"v":1,"type":"create-context","label":"l","challenge":{"message":"m","nonce":"n","__proto__":{}}}')
+      )
+    ).toBeNull()
+    expect(
+      parseHostToSignerWithId(
+        parseJson(
+          `{"v":1,"type":"execute-request","id":"req_1","expectedAddress":"${OTHER}","calls":[{"to":"${ADDRESS}","value":"0","data":"0x","constructor":{}}]}`
+        )
+      )
+    ).toEqual({ invalidId: 'req_1' })
+  })
+
+  it('refuses them on signer messages', () => {
+    expect(parseSignerToHost(parseJson('{"v":1,"type":"revealed","id":"a","__proto__":{}}'))).toBeNull()
+    expect(parseSignerToHost(parseJson('{"v":1,"type":"revealed","id":"a","constructor":{}}'))).toBeNull()
+  })
+
+  it('does not let a __proto__ payload supply fields', () => {
+    const data = parseJson('{"v":1,"type":"reveal-request","id":"req_3","__proto__":{"expectedAddress":"' + OTHER + '"}}')
+    expect(parseHostToSigner(data)).toBeNull()
+    expect(parseHostToSignerWithId(data)).toEqual({ invalidId: 'req_3' })
+  })
+
+  it('leaves Object.prototype untouched', () => {
+    parseHostToSigner(parseJson(sign('"__proto__":{"polluted":true}')))
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined()
+  })
+})
+
+describe('cancel-request key presence', () => {
+  it('refuses an id key whose value is undefined', () => {
+    const data = { v: 1, type: 'cancel-request', id: undefined }
+    expect(parseHostToSigner(data)).toBeNull()
+    expect(parseHostToSignerWithId(data)).toBeNull()
+  })
+
+  it('refuses it after a structured clone, which keeps the key', () => {
+    const data = structuredClone({ v: 1, type: 'cancel-request', id: undefined })
+    expect(Object.hasOwn(data, 'id')).toBe(true)
+    expect(parseHostToSigner(data)).toBeNull()
+  })
+
+  it('still reads a missing key as wipe everything', () => {
+    expect(parseHostToSigner({ v: 1, type: 'cancel-request' })).toEqual({
+      v: 1,
+      type: 'cancel-request',
+    })
+  })
+})
+
+describe('signer to host: reason and chainId', () => {
+  const reasonMessages: [string, (reason: string) => Message][] = [
+    ['rejected', (reason) => ({ v: 1, type: 'rejected', code: 'failed', reason })],
+    [
+      'ready',
+      (reason) => ({ v: 1, type: 'ready', supported: false, reason, chainId: 1, canExecute: false }),
+    ],
+  ]
+
+  it.each(reasonMessages)('%s: truncates the reason by code points', (_type, make) => {
+    const reason = `${'a'.repeat(199)}😀${'b'.repeat(10)}`
+    const parsed = parseSignerToHost(make(reason)) as { reason: string }
+    expect(parsed.reason).toBe(`${'a'.repeat(199)}😀`)
+    expect(parsed.reason).not.toMatch(lonelySurrogate)
+    expect(Array.from(parsed.reason)).toHaveLength(200)
+  })
+
+  it.each(reasonMessages)('%s: keeps 200 astral characters whole', (_type, make) => {
+    const parsed = parseSignerToHost(make('😀'.repeat(300))) as { reason: string }
+    expect(parsed.reason).toBe('😀'.repeat(200))
+    expect(parsed.reason).not.toMatch(lonelySurrogate)
+  })
+
+  it.each(reasonMessages)('%s: leaves a reason of 200 code points alone', (_type, make) => {
+    const reason = `${'a'.repeat(100)}${'😀'.repeat(100)}`
+    expect((parseSignerToHost(make(reason)) as { reason: string }).reason).toBe(reason)
+  })
+
+  it('requires chainId to be a positive integer', () => {
+    const ready = validSignerMessages.ready as Message
+    for (const chainId of [0, -0, -1, -11155111, 1.5, Number.NaN, 2 ** 53]) {
+      expect(parseSignerToHost({ ...ready, chainId })).toBeNull()
+    }
+    for (const chainId of [1, 11155111, Number.MAX_SAFE_INTEGER]) {
+      expect(parseSignerToHost({ ...ready, chainId })).toEqual({ ...ready, chainId })
+    }
+  })
+})
+
+describe('wallet-created.encryptedSeed length', () => {
+  const seedOfLength = (length: number) => `v1.${'a'.repeat(length - 5)}.b`
+
+  it('accepts 1024 characters and refuses 1025', () => {
+    const created = validSignerMessages['wallet-created'] as Message
+    expect(seedOfLength(1024)).toHaveLength(1024)
+    expect(seedOfLength(1025)).toHaveLength(1025)
+    expect(parseSignerToHost({ ...created, encryptedSeed: seedOfLength(1024) })).toEqual({
+      ...created,
+      encryptedSeed: seedOfLength(1024),
+    })
+    expect(parseSignerToHost({ ...created, encryptedSeed: seedOfLength(1025) })).toBeNull()
   })
 })

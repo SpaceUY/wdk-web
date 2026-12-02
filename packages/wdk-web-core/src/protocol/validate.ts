@@ -14,6 +14,10 @@ const DATA = /^0x([0-9a-fA-F]{2}){0,4096}$/
 const HASH = /^0x[0-9a-fA-F]{64}$/
 const SIGNATURE = /^0x([0-9a-fA-F]{2}){1,1024}$/
 const SEED = /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+const TOKEN = /^[\x21-\x7e]+$/
+// Something a person can see: not whitespace and not a format character
+// (zero width, joiners, marks, soft hyphen, word joiner).
+const VISIBLE = /[^\p{White_Space}\p{Cf}]/u
 
 const MAX_LABEL = 64
 const MAX_MESSAGE = 1024
@@ -22,6 +26,9 @@ const MAX_TOKEN = 4096
 const MAX_CALLS = 16
 const MAX_REASON = 200
 const MAX_SEED = 1024
+// A personal-sign over exactly 32 bytes is what Safe reads as an eth_sign
+// signature over a transaction hash, so such messages are never signed (D18).
+const REFUSED_MESSAGE_BYTES = 32
 
 const REJECTED_CODES: readonly RejectedCode[] = [
   'cancelled',
@@ -36,11 +43,18 @@ const STATUSES = ['confirmed', 'failed', 'timeout'] as const
 
 type UnknownRecord = Record<string, unknown>
 
+// Own enumerable string keys only, copied into a null-prototype object: an
+// inherited `id` or `type`, or a polluted Object.prototype, is never read, and
+// an own `__proto__` key stays a plain key. A hostile getter yields null.
 function asRecord(data: unknown): UnknownRecord | null {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) {
     return null
   }
-  return data as UnknownRecord
+  try {
+    return Object.assign(Object.create(null) as UnknownRecord, data)
+  } catch {
+    return null
+  }
 }
 
 // Extra fields are refused, not dropped: a sender that adds a field is
@@ -58,8 +72,18 @@ function boundedString(value: unknown, max: number): string | null {
 function hasForbiddenCharacter(value: string, allowNewline: boolean): boolean {
   for (let index = 0; index < value.length; index++) {
     const code = value.charCodeAt(index)
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true
+      index++
+      continue
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) return true
     if (code === 0x0a && allowNewline) continue
-    if (code <= 0x1f || code === 0x7f) return true
+    if (code <= 0x1f || (code >= 0x7f && code <= 0x9f)) return true
+    if (code === 0x061c || code === 0xfeff) return true
+    if (code >= 0x200b && code <= 0x200f) return true
+    if (code === 0x2028 || code === 0x2029) return true
     if (code >= 0x202a && code <= 0x202e) return true
     if (code >= 0x2066 && code <= 0x2069) return true
   }
@@ -73,9 +97,36 @@ function displayText(
 ): string | null {
   const text = boundedString(value, max)
   if (text === null) return null
-  if (options.requireVisible && text.trim().length === 0) return null
+  if (options.requireVisible && !VISIBLE.test(text)) return null
   if (hasForbiddenCharacter(text, options.allowNewline)) return null
   return text
+}
+
+// A message the owner key will sign as a personal message: visible, and never
+// exactly 32 bytes long (D18).
+function signableMessage(value: unknown): string | null {
+  const message = displayText(value, MAX_MESSAGE, {
+    allowNewline: true,
+    requireVisible: true,
+  })
+  if (message === null) return null
+  if (new TextEncoder().encode(message).length === REFUSED_MESSAGE_BYTES) {
+    return null
+  }
+  return message
+}
+
+// Cuts by code points so a surrogate pair is never split.
+function truncate(text: string, max: number): string {
+  if (text.length <= max) return text
+  let result = ''
+  let count = 0
+  for (const character of text) {
+    if (count === max) break
+    result += character
+    count++
+  }
+  return result
 }
 
 function matching(value: unknown, pattern: RegExp): string | null {
@@ -104,8 +155,8 @@ function parseCalls(data: unknown): Call[] | null {
   if (!Array.isArray(data)) return null
   if (data.length < 1 || data.length > MAX_CALLS) return null
   const calls: Call[] = []
-  for (const item of data) {
-    const call = parseCall(item)
+  for (let index = 0; index < data.length; index++) {
+    const call = Object.hasOwn(data, index) ? parseCall(data[index]) : null
     if (call === null) return null
     calls.push(call)
   }
@@ -123,10 +174,7 @@ function parseCreateContext(record: UnknownRecord): HostToSigner | null {
   const challenge = asRecord(record.challenge)
   if (label === null || challenge === null) return null
   if (!onlyKeys(challenge, ['message', 'nonce'])) return null
-  const message = displayText(challenge.message, MAX_MESSAGE, {
-    allowNewline: true,
-    requireVisible: false,
-  })
+  const message = signableMessage(challenge.message)
   const nonce = displayText(challenge.nonce, MAX_NONCE, {
     allowNewline: false,
     requireVisible: false,
@@ -157,12 +205,12 @@ function parseWalletRequestFields(
   const fields: WalletRequestFields = { expectedAddress }
   if (record.encryptedSeed !== undefined) {
     const encryptedSeed = boundedString(record.encryptedSeed, MAX_SEED)
-    if (encryptedSeed === null) return null
+    if (encryptedSeed === null || !SEED.test(encryptedSeed)) return null
     fields.encryptedSeed = encryptedSeed
   }
   if (record.accessToken !== undefined) {
     const accessToken = boundedString(record.accessToken, MAX_TOKEN)
-    if (accessToken === null) return null
+    if (accessToken === null || !TOKEN.test(accessToken)) return null
     fields.accessToken = accessToken
   }
   return { ...fields, ...optionalLocale(record.locale) }
@@ -194,10 +242,7 @@ function parseSignMessageRequest(
   id: string
 ): HostToSigner | null {
   if (!onlyKeys(record, [...WALLET_REQUEST_KEYS, 'message'])) return null
-  const message = displayText(record.message, MAX_MESSAGE, {
-    allowNewline: true,
-    requireVisible: false,
-  })
+  const message = signableMessage(record.message)
   const fields = parseWalletRequestFields(record)
   if (message === null || fields === null) return null
   return {
@@ -232,9 +277,9 @@ export function parseHostToSignerWithId(
 
   if (record.type === 'cancel-request') {
     if (!onlyKeys(record, ['v', 'type', 'id'])) return null
-    // An absent id means "wipe everything"; a present but unreadable id must
-    // never be mistaken for it.
-    if (record.id === undefined) {
+    // An absent id key means "wipe everything"; a present but unreadable id,
+    // even `id: undefined`, must never be mistaken for it.
+    if (!Object.hasOwn(record, 'id')) {
       return { ok: { v: PROTOCOL_VERSION, type: 'cancel-request' } }
     }
     const id = matching(record.id, ID)
@@ -263,14 +308,29 @@ export function parseHostToSigner(data: unknown): HostToSigner | null {
 }
 
 function parseReady(record: UnknownRecord): SignerToHost | null {
-  if (!onlyKeys(record, ['v', 'type', 'supported', 'reason', 'chainId', 'canExecute'])) {
+  if (
+    !onlyKeys(record, [
+      'v',
+      'type',
+      'supported',
+      'reason',
+      'chainId',
+      'canExecute',
+    ])
+  ) {
     return null
   }
   const { supported, reason, chainId, canExecute } = record
   if (typeof supported !== 'boolean' || typeof canExecute !== 'boolean') {
     return null
   }
-  if (typeof chainId !== 'number' || !Number.isSafeInteger(chainId)) return null
+  if (
+    typeof chainId !== 'number' ||
+    !Number.isSafeInteger(chainId) ||
+    chainId < 1
+  ) {
+    return null
+  }
   if (reason === undefined) {
     return { v: PROTOCOL_VERSION, type: 'ready', supported, chainId, canExecute }
   }
@@ -279,7 +339,7 @@ function parseReady(record: UnknownRecord): SignerToHost | null {
     v: PROTOCOL_VERSION,
     type: 'ready',
     supported,
-    reason: reason.slice(0, MAX_REASON),
+    reason: truncate(reason, MAX_REASON),
     chainId,
     canExecute,
   }
@@ -392,7 +452,7 @@ function parseRejected(record: UnknownRecord): SignerToHost | null {
   if (!onlyKeys(record, ['v', 'type', 'id', 'code', 'reason'])) return null
   const code = REJECTED_CODES.find((candidate) => candidate === record.code)
   if (code === undefined || typeof record.reason !== 'string') return null
-  const reason = record.reason.slice(0, MAX_REASON)
+  const reason = truncate(record.reason, MAX_REASON)
   if (record.id === undefined) {
     return { v: PROTOCOL_VERSION, type: 'rejected', code, reason }
   }

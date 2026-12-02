@@ -1,5 +1,3 @@
-export {}
-
 export {
   DEFAULT_LOCALE,
   DEFAULT_RESOLVED_LOCALE,

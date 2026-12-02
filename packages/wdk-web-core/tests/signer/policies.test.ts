@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   SignerFailure,
-  checkCalls,
-  decodeCall,
   toFailure,
+} from '../../src/signer/reasons.js'
+import {
+  checkCalls,
+} from '../../src/signer/policies.js'
+import {
+  decodeCall,
   type CallDecoder,
-} from '../../src/signer/index.js'
+} from '../../src/signer/decoders/index.js'
 import type { Call } from '../../src/protocol/index.js'
 
 const TOKEN = `0x${'11'.repeat(20)}`

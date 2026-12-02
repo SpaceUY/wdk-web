@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   createDefaultPresenter,
-  decodeCall,
   presentMessage,
   type ConfirmView,
-} from '../../src/signer/index.js'
+} from '../../src/signer/presenter.js'
+import {
+  decodeCall,
+} from '../../src/signer/decoders/index.js'
 import type { Call, ResolvedLocale } from '../../src/protocol/index.js'
 
 const SAFE = `0x${'aa'.repeat(20)}`

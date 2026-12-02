@@ -9,7 +9,7 @@ import {
   erc7540RequestRedeemDecoder,
   type CallDecoder,
   type DecodedCall,
-} from '../../src/signer/index.js'
+} from '../../src/signer/decoders/index.js'
 import type { Call } from '../../src/protocol/index.js'
 
 const TARGET = '0xAbCdEf0123456789aBcDeF0123456789abcdef01'

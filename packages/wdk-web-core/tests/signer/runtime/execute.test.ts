@@ -1,8 +1,9 @@
 // @vitest-environment node
 // ported from REF/packages/wdk-web-core/tests/signer/runtime.execute.test.ts
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { PolicyViolationError } from '@tetherto/wdk-policies'
 import { PasskeyError } from '@spaceuy/wdk-web-passkey'
-import { cached } from '../../../src/signer/runtime/seed-sources.js'
+import { cached, fromRequest } from '../../../src/signer/runtime/seed-sources.js'
 import type { Presenter } from '../../../src/signer/presenter.js'
 import {
   ACCESS_TOKEN,
@@ -10,6 +11,7 @@ import {
   CHAIN_ID,
   ENCRYPTED_SEED,
   MNEMONIC,
+  OTHER_PRF,
   OTHER_SAFE,
   PRF_HEX,
   SAFE,
@@ -52,11 +54,15 @@ const start = (options: HarnessOptions = {}): Harness => {
   return harness
 }
 
-const policyViolation = (): Error => {
-  const error = new Error('blocked sendTransaction by rule allow-only-asset')
-  error.name = 'PolicyViolationError'
-  return error
-}
+// The real class: an upstream rename would degrade denied-by-policy to failed.
+const policyViolation = (): Error =>
+  new PolicyViolationError({
+    operation: 'sendTransaction',
+    policyId: 'project-policy',
+    ruleName: 'allow-only-asset',
+    reason: 'allow-only-asset',
+    code: 'RULE_DENIED',
+  })
 
 describe('runtime execute flow: policies', () => {
   it('refuses with denied-by-policy when no rules are configured, before any screen or passkey', async () => {
@@ -261,6 +267,7 @@ describe('runtime execute flow: seed and wallet', () => {
     expect(h.passkey.getPrf).toHaveBeenCalledTimes(1)
     expect(backend.load).toHaveBeenCalledTimes(1)
     expect(store.map.get(SAFE)).toBe(ENCRYPTED_SEED)
+    expect(store.delete).not.toHaveBeenCalled()
     expect(h.sent).toEqual([[TRANSFER_CALL]])
   })
 
@@ -273,15 +280,6 @@ describe('runtime execute flow: seed and wallet', () => {
     expect(backend.load).not.toHaveBeenCalled()
   })
 
-  it('ends with wrong-wallet when the reloaded seed is the same', async () => {
-    const store = createMemoryStore()
-    const h = start({ seedStore: store })
-    h.send(executeRequest({ encryptedSeed: SEED_FOR_OTHER_WALLET }))
-    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
-    expect(h.seedSource.load).toHaveBeenCalledTimes(2)
-    expect(h.wallet.withSafeAccount).toHaveBeenCalledTimes(1)
-    expect(h.sent).toEqual([])
-  })
 
   it('maps a passkey prompt cancel and no-prf', async () => {
     const h = start()
@@ -327,6 +325,130 @@ describe('runtime execute flow: seed and wallet', () => {
     expect(await untilTerminal(h)).toMatchObject({ code: 'failed' })
     expect(allZero(h.prfIssued[0] as ArrayBuffer)).toBe(true)
     expect(h.wallet.withSafeAccount).not.toHaveBeenCalled()
+  })
+})
+
+// Review I-3: only a seed that came from the local store is retried from the
+// source, and the stored copy changes only once a reloaded seed opened the
+// expected Safe.
+describe('runtime execute flow: the stored seed', () => {
+  const wrongPasskey = (h: Harness): void => {
+    h.passkey.getPrf.mockImplementation(async () => h.issuePrf(OTHER_PRF))
+  }
+
+  it('R3: a wrong passkey on a stored seed ends with wrong-wallet and keeps the stored copy', async () => {
+    const store = createMemoryStore({ [SAFE]: ENCRYPTED_SEED })
+    const h = start({ seedSource: cached(fromRequest(), store), seedStore: store })
+    wrongPasskey(h)
+    const request = executeRequest()
+    delete request.encryptedSeed
+    h.send(request)
+    expect(await untilTerminal(h)).toMatchObject({
+      id: 'req-1',
+      code: 'wrong-wallet',
+    })
+    expect(h.sent).toEqual([])
+    expect(store.delete).not.toHaveBeenCalled()
+    expect(store.put).not.toHaveBeenCalled()
+    expect(store.map.get(SAFE)).toBe(ENCRYPTED_SEED)
+
+    // The right passkey still opens the stored wallet.
+    h.passkey.getPrf.mockImplementation(async () => h.issuePrf())
+    h.send({ ...request, id: 'req-2' })
+    await until(() => terminals(h.posted).length === 2)
+    expect(terminals(h.posted)[1]).toMatchObject({
+      type: 'execute-status',
+      id: 'req-2',
+    })
+    expect(h.sent).toEqual([[TRANSFER_CALL]])
+  })
+
+  it('R4: a bad seed from the request ends with wrong-wallet, never retried, and the store is untouched', async () => {
+    const store = createMemoryStore({ [SAFE]: ENCRYPTED_SEED })
+    const h = start({ seedStore: store })
+    h.send(executeRequest({ encryptedSeed: SEED_FOR_OTHER_PASSKEY }))
+    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
+    expect(h.seedSource.load).toHaveBeenCalledTimes(1)
+    expect(store.get).not.toHaveBeenCalled()
+    expect(store.delete).not.toHaveBeenCalled()
+    expect(store.put).not.toHaveBeenCalled()
+    expect(store.map.get(SAFE)).toBe(ENCRYPTED_SEED)
+    expect(h.sent).toEqual([])
+  })
+
+  it("another wallet's seed from the request is not retried either", async () => {
+    const store = createMemoryStore()
+    const h = start({ seedStore: store })
+    h.send(executeRequest({ encryptedSeed: SEED_FOR_OTHER_WALLET }))
+    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
+    expect(h.seedSource.load).toHaveBeenCalledTimes(1)
+    expect(h.wallet.withSafeAccount).toHaveBeenCalledTimes(1)
+    expect(store.map.size).toBe(0)
+  })
+
+  it('a stored seed whose reload also fails to open keeps the stored copy', async () => {
+    const store = createMemoryStore({ [SAFE]: SEED_FOR_OTHER_WALLET })
+    const backend = { load: vi.fn(async () => SEED_FOR_OTHER_PASSKEY) }
+    const h = start({ seedSource: cached(backend, store), seedStore: store })
+    h.send(executeRequest())
+    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
+    expect(backend.load).toHaveBeenCalledTimes(1)
+    expect(store.delete).not.toHaveBeenCalled()
+    expect(store.put).not.toHaveBeenCalled()
+    expect(store.map.get(SAFE)).toBe(SEED_FOR_OTHER_WALLET)
+    expect(h.sent).toEqual([])
+  })
+
+  it('a stored seed whose reload throws ends with wrong-wallet and keeps the stored copy', async () => {
+    const store = createMemoryStore({ [SAFE]: SEED_FOR_OTHER_WALLET })
+    const backend = {
+      load: vi.fn(async (): Promise<string> => {
+        throw new Error('backend down')
+      }),
+    }
+    const h = start({ seedSource: cached(backend, store), seedStore: store })
+    h.send(executeRequest())
+    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
+    expect(store.delete).not.toHaveBeenCalled()
+    expect(store.map.get(SAFE)).toBe(SEED_FOR_OTHER_WALLET)
+  })
+
+  it('replaces the stored copy only after the reloaded seed opened the expected Safe', async () => {
+    const store = createMemoryStore({ [SAFE]: SEED_FOR_OTHER_WALLET })
+    const backend = { load: vi.fn(async () => ENCRYPTED_SEED) }
+    const h = start({ seedSource: cached(backend, store), seedStore: store })
+    const seenAtOpen: (string | undefined)[] = []
+    h.wallet.withSafeAccount.mockImplementation(async (mnemonic, _n, fn) => {
+      seenAtOpen.push(store.map.get(SAFE))
+      return fn({
+        address: mnemonic === MNEMONIC ? SAFE : OTHER_SAFE,
+        sendCalls: async () => ({ userOpHash: USER_OP_HASH }),
+      })
+    })
+    h.send(executeRequest())
+    await until(() => terminals(h.posted).length === 1)
+    expect(terminals(h.posted)[0]?.type).toBe('execute-status')
+    // Both opens still saw the stale copy: nothing changed before the proof.
+    expect(seenAtOpen).toEqual([SEED_FOR_OTHER_WALLET, SEED_FOR_OTHER_WALLET])
+    expect(store.put).toHaveBeenCalledTimes(1)
+    expect(store.put).toHaveBeenCalledWith(SAFE, ENCRYPTED_SEED)
+    expect(store.delete).not.toHaveBeenCalled()
+  })
+
+  it('a store miss stores the loaded seed only once it opened the expected Safe', async () => {
+    const store = createMemoryStore()
+    const backend = { load: vi.fn(async () => SEED_FOR_OTHER_WALLET) }
+    const h = start({ seedSource: cached(backend, store), seedStore: store })
+    h.send(executeRequest())
+    expect(await untilTerminal(h)).toMatchObject({ code: 'wrong-wallet' })
+    expect(backend.load).toHaveBeenCalledTimes(1)
+    expect(store.put).not.toHaveBeenCalled()
+
+    backend.load.mockImplementation(async () => ENCRYPTED_SEED)
+    h.send(executeRequest({ id: 'req-2' }))
+    await until(() => terminals(h.posted).length === 2)
+    expect(terminals(h.posted)[1]?.type).toBe('execute-status')
+    expect(store.map.get(SAFE)).toBe(ENCRYPTED_SEED)
   })
 })
 

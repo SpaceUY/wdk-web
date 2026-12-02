@@ -35,13 +35,21 @@ export function fromRequest(): SeedSource {
   }
 }
 
+type Layers = { source: SeedSource; store: EncryptedSeedStore }
+
+// What a cached() source wraps, so the runtime can tell a stored seed from a
+// loaded one and reload from the source without the store.
+const layers = new WeakMap<SeedSource, Layers>()
+
 // The local store first; on a miss, the source, and the result is stored.
-// Keys are lowercase Safe addresses, as the runtime passes them.
+// Keys are lowercase Safe addresses, as the runtime passes them. The runtime
+// reads the two layers itself, and stores a seed only once it opened the
+// expected wallet.
 export function cached(
   source: SeedSource,
   store: EncryptedSeedStore
 ): SeedSource {
-  return {
+  const wrapper: SeedSource = {
     async load(input) {
       const hit = await store.get(input.safeAddress)
       if (hit !== null) return hit
@@ -54,6 +62,8 @@ export function cached(
       await store.put(input.safeAddress, input.encryptedSeed)
     },
   }
+  layers.set(wrapper, { source, store })
+  return wrapper
 }
 
 // Only the fields a seed source may read.
@@ -77,25 +87,28 @@ function wipe(buffer: ArrayBuffer): void {
 }
 
 // load the seed → passkey → decrypt → act. A seed that the passkey cannot open
-// or that opens another wallet ends with wrong-wallet. When a local store is
-// configured the stored copy may be stale: it is dropped and the seed loaded
-// once more; a different seed gets one more try with the same PRF (no second
-// prompt). The PRF bytes are wiped on every exit, also when the prompt answers
-// after the request gave up.
+// or that opens another wallet ends with wrong-wallet. Only a seed that came
+// from the local store of a cached() source may be stale: then the seed is
+// loaded once more from the source alone and gets one more try with the same
+// PRF (no second prompt). The stored copy is replaced only once the reloaded
+// seed opened the expected wallet; until then it is never deleted or
+// overwritten, so a wrong passkey leaves it as it was. The PRF bytes are wiped
+// on every exit, also when the prompt answers after the request gave up.
 export async function openWallet<T>(
   ctx: FlowContext,
   input: { safeAddress: string; request: SeedRequest },
   act: (mnemonic: string) => Promise<WalletAttempt<T>>
 ): Promise<T> {
   const { deps, flow } = ctx
+  const layer = layers.get(deps.seedSource)
+  const source = layer?.source ?? deps.seedSource
   const load = (): Promise<string> =>
-    flow.guard(
-      deps.seedSource.load({
-        safeAddress: input.safeAddress,
-        request: input.request,
-      })
-    )
-  const encrypted = await load()
+    source.load({ safeAddress: input.safeAddress, request: input.request })
+  const stored =
+    layer === undefined
+      ? null
+      : await flow.guard(layer.store.get(input.safeAddress))
+  const encrypted = stored ?? (await flow.guard(load()))
   const salt = await flow.guard(prfSalt(deps.seedFormat))
   const prfRequest = deps.passkey.getPrf({ rpId: deps.rpId, salt })
   let prf: ArrayBuffer
@@ -125,19 +138,33 @@ export async function openWallet<T>(
       }
       return flow.guard(act(mnemonic))
     }
-    let outcome = await attempt(encrypted)
-    const store = deps.seedStore
-    if (outcome === 'mismatch' && store !== undefined) {
-      await flow.guard(
-        ignoreErrorsAsync(() => store.delete(input.safeAddress))
+    // Writes a seed that just opened the expected wallet. Not awaited: after
+    // a send, the host must hear execute-sent whatever the store does.
+    const keep = (seed: string): void => {
+      if (layer === undefined) return
+      void ignoreErrorsAsync(() => layer.store.put(input.safeAddress, seed))
+    }
+    const first = await attempt(encrypted)
+    if (first !== 'mismatch') {
+      if (stored === null) keep(encrypted)
+      return first.ok
+    }
+    if (stored !== null) {
+      // A reload that fails counts as no better seed.
+      const reloaded = await flow.guard(
+        Promise.resolve()
+          .then(load)
+          .catch(() => null)
       )
-      const reloaded = await load()
-      if (reloaded !== encrypted) outcome = await attempt(reloaded)
+      if (reloaded !== null && reloaded !== stored) {
+        const second = await attempt(reloaded)
+        if (second !== 'mismatch') {
+          keep(reloaded)
+          return second.ok
+        }
+      }
     }
-    if (outcome === 'mismatch') {
-      throw new SignerFailure('wrong-wallet', WRONG_WALLET_REASON)
-    }
-    return outcome.ok
+    throw new SignerFailure('wrong-wallet', WRONG_WALLET_REASON)
   } finally {
     wipe(prf)
   }

@@ -361,13 +361,12 @@ export function createHarness(options: HarnessOptions = {}) {
     getPrf: vi.fn(async (): Promise<ArrayBuffer> => issuePrf()),
   }
   const fake = createFakeWallet()
+  // Spied in place: the runtime recognises a cached() source by identity.
   const source = options.seedSource ?? fromRequest()
   const seedSource = {
-    load: vi.fn((input: Parameters<SeedSource['load']>[0]) => source.load(input)),
+    load: vi.spyOn(source, 'load'),
     ...(source.save !== undefined && {
-      save: vi.fn((input: Parameters<NonNullable<SeedSource['save']>>[0]) =>
-        (source.save as NonNullable<SeedSource['save']>)(input)
-      ),
+      save: vi.spyOn(source as Required<SeedSource>, 'save'),
     }),
   }
   const closeWindow = vi.fn(options.closeWindow)
@@ -385,7 +384,7 @@ export function createHarness(options: HarnessOptions = {}) {
       ...(options.decoders !== undefined && { decoders: options.decoders }),
     },
     asset: { address: TOKEN, symbol: 'TKN', decimals: 6 },
-    seedSource,
+    seedSource: source,
     ...(store !== undefined && { seedStore: store }),
     ui,
     passkey,

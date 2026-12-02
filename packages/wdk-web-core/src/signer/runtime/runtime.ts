@@ -55,7 +55,11 @@ export type SignerRuntimeDeps = {
   policies: SignerPolicies
   present?: Presenter
   asset: AssetDisplay
+  // A cached(source, store) seedSource is read layer by layer: a stored seed
+  // that fails is retried from the source, and the store is written only with
+  // a seed that opened the expected wallet.
   seedSource: SeedSource
+  // Where create stores the new encrypted seed.
   seedStore?: EncryptedSeedStore
   ui: SignerUi
   mode: 'iframe' | 'create-popup'
@@ -89,6 +93,8 @@ export type BaseContext = {
   canExecute: boolean
   locale: ResolvedLocale
   post: Post
+  // True once stop() ran: nothing may be stored, saved or posted after it.
+  stopped(): boolean
 }
 
 // Every await of a request that acts on an existing wallet goes through the
@@ -347,6 +353,7 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
     canExecute,
     locale,
     post,
+    stopped: () => stopped,
   })
 
   // Ends the phrase on screen. The host cancelling it hears nothing more; any
@@ -465,6 +472,8 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
 
     if ('invalidId' in parsed) {
       if (deps.mode !== 'iframe') return
+      // Any new request ends a phrase on screen, a malformed one too.
+      endPhrase('replaced')
       postRejected(INVALID, parsed.invalidId)
       return
     }
@@ -474,6 +483,7 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
       return
     }
     if (message.type === 'create-context') {
+      if (deps.mode === 'iframe') endPhrase('replaced')
       if (deps.mode !== 'create-popup' || created) return
       if (busy) return postRejected(BUSY)
       void runCreate(message)
@@ -496,6 +506,9 @@ export function startSignerRuntime(deps: SignerRuntimeDeps): {
     stop() {
       if (stopped) return
       endPhrase('stopped')
+      // A request before its point of no return ends here, silently: a
+      // confirm or a passkey answer after stop() must not send or sign.
+      cancelActive(undefined)
       stopped = true
       win.removeEventListener('message', onMessage)
       doc?.removeEventListener('visibilitychange', onVisibility)

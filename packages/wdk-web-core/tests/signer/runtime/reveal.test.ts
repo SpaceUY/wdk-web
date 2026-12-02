@@ -7,6 +7,7 @@ import {
   SEED_FOR_OTHER_WALLET,
   allZero,
   cancelRequest,
+  createContext,
   createHarness,
   everything,
   quiet,
@@ -134,6 +135,33 @@ describe('runtime reveal flow', () => {
     expect(h.ui.names()).toContain('wipe')
     expect(revealed(h)).toHaveLength(1)
     await until(() => h.posted.some((m) => m.type === 'message-signed'))
+  })
+
+  it('wipes on a new request that fails validation, then answers it invalid-request', async () => {
+    const h = start()
+    h.send(revealRequest())
+    await phraseShown(h)
+    h.send(signRequest({ id: 'bad', message: '' }))
+    expect(h.ui.names()).toContain('wipe')
+    expect(revealed(h)).toHaveLength(1)
+    expect(terminals(h.posted)).toEqual([
+      expect.objectContaining({ type: 'revealed', id: 'reveal-1' }),
+      expect.objectContaining({
+        type: 'rejected',
+        id: 'bad',
+        code: 'invalid-request',
+      }),
+    ])
+  })
+
+  it('wipes on a create-context, which the iframe does not run', async () => {
+    const h = start()
+    h.send(revealRequest())
+    await phraseShown(h)
+    h.send(createContext())
+    expect(h.ui.names()).toContain('wipe')
+    expect(revealed(h)).toHaveLength(1)
+    expect(h.ui.names()).not.toContain('showCreate')
   })
 
   it('a new reveal request replaces the phrase', async () => {

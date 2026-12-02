@@ -6,6 +6,7 @@ import {
   GENERIC_REASON,
   SignerFailure,
   ignoreErrors,
+  ignoreErrorsAsync,
 } from '../reasons.js'
 import type { BaseContext } from './runtime.js'
 import { INVALID_REQUEST_REASON, isSignableMessage } from './sign-message.js'
@@ -16,6 +17,11 @@ const PRF_BYTES = 32
 const SAFE_ADDRESS = /^0x[0-9a-f]{40}$/
 
 type CreateContext = Extract<HostToSigner, { type: 'create-context' }>
+
+// After stop() the popup is going away: nothing is stored, saved or posted.
+function stopGuard(ctx: BaseContext): void {
+  if (ctx.stopped()) throw new SignerFailure('cancelled', CANCELLED_REASON)
+}
 
 // Resolves after wallet-created is posted. Any throw means nothing was posted.
 export async function handleCreate(
@@ -49,6 +55,7 @@ export async function handleCreate(
       }),
     }))
   try {
+    stopGuard(ctx)
     if (prf.byteLength !== PRF_BYTES) {
       throw new SignerFailure('failed', GENERIC_REASON)
     }
@@ -67,8 +74,19 @@ export async function handleCreate(
     if (!SAFE_ADDRESS.test(safeAddress)) {
       throw new SignerFailure('failed', GENERIC_REASON)
     }
-    await deps.seedStore?.put(safeAddress, encryptedSeed)
-    await deps.seedSource.save?.({ safeAddress, encryptedSeed, request: {} })
+    stopGuard(ctx)
+    const store = deps.seedStore
+    await store?.put(safeAddress, encryptedSeed)
+    try {
+      await deps.seedSource.save?.({ safeAddress, encryptedSeed, request: {} })
+    } catch (error) {
+      // The host never learns this wallet: leave no stored copy behind. The
+      // key is the Safe of a mnemonic generated just now, so it held nothing.
+      if (store !== undefined) {
+        await ignoreErrorsAsync(() => store.delete(safeAddress))
+      }
+      throw error
+    }
     post({
       v: 1,
       type: 'wallet-created',

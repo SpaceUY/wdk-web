@@ -2,6 +2,7 @@
 // Review Focus 2: the host closes the dialog while a passkey prompt is open.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  OWNER,
   USER_OP_HASH,
   allZero,
   cancelRequest,
@@ -124,6 +125,87 @@ describe('cancel-request without id during a passkey prompt', () => {
   })
 })
 
+// The wallet opens (WDK construction, policy registration) after the seed was
+// decrypted: the guard around it has already given up, but the callback still
+// runs later. Only the checks inside the callbacks stop it.
+describe('cancel-request without id while the wallet opens', () => {
+  const gate = (): { wait: Promise<void>; release(): void } => {
+    let release: () => void = () => undefined
+    const wait = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    return { wait, release: () => release() }
+  }
+
+  it('execute: nothing is sent and nothing posted when withSafeAccount opens late', async () => {
+    const h = start()
+    const g = gate()
+    let entered = false
+    let account: { sendCalls: ReturnType<typeof vi.fn> } | undefined
+    h.wallet.withSafeAccount.mockImplementationOnce(async (_m, _n, fn) => {
+      entered = true
+      await g.wait
+      const sendCalls = vi.fn(async () => ({ userOpHash: USER_OP_HASH }))
+      account = { sendCalls }
+      return fn({ address: `0x${'1a'.repeat(20)}`, sendCalls })
+    })
+    h.send(executeRequest())
+    await until(() => entered)
+    const before = h.ui.calls.length
+    h.send(cancelRequest())
+    g.release()
+    await quiet(50)
+
+    expect(account?.sendCalls).not.toHaveBeenCalled()
+    expect(h.posted.filter((m) => m.type !== 'ready')).toEqual([])
+    expect(
+      h.ui.calls
+        .slice(before)
+        .filter((c) => c.name === 'showWorking' || ACTING.includes(c.name))
+    ).toEqual([])
+  })
+
+  it('sign-message: nothing is signed and nothing posted when withOwner opens late', async () => {
+    const h = start()
+    const g = gate()
+    let entered = false
+    const sign = vi.fn(async () => `0x${'12'.repeat(65)}`)
+    h.wallet.withOwner.mockImplementationOnce(async (_m, fn) => {
+      entered = true
+      await g.wait
+      return fn({ address: OWNER, signPersonalMessage: sign })
+    })
+    h.send(signRequest())
+    await until(() => entered)
+    h.send(cancelRequest())
+    g.release()
+    await quiet(50)
+
+    expect(sign).not.toHaveBeenCalled()
+    expect(h.posted.filter((m) => m.type !== 'ready')).toEqual([])
+    expect(h.ui.names()).not.toContain('showResult')
+  })
+
+  it('reveal: nothing is shown and nothing posted when withOwner opens late', async () => {
+    const h = start()
+    const g = gate()
+    let entered = false
+    h.wallet.withOwner.mockImplementationOnce(async (_m, fn) => {
+      entered = true
+      await g.wait
+      return fn({ address: OWNER, signPersonalMessage: vi.fn() })
+    })
+    h.send(revealRequest())
+    await until(() => entered)
+    h.send(cancelRequest())
+    g.release()
+    await quiet(50)
+
+    expect(h.ui.names()).not.toContain('showPhrase')
+    expect(h.posted.filter((m) => m.type !== 'ready')).toEqual([])
+  })
+})
+
 describe('cancel-request at other moments', () => {
   it('during the confirm screen frees the signer and shows idle, silently', async () => {
     const h = start()
@@ -177,7 +259,9 @@ describe('cancel-request at other moments', () => {
     })
   })
 
-  it('while sendCalls runs is ignored: the operation may already have left', async () => {
+  // The policy rules run inside sendCalls, after commit(): the point of no
+  // return comes before the policy evaluation, so a cancel there is ignored.
+  it('while sendCalls runs (policy evaluation included) is ignored: the operation may already have left', async () => {
     const h = start()
     let finishSend: () => void = () => undefined
     h.wallet.withSafeAccount.mockImplementationOnce(async (_m, _n, fn) =>
@@ -218,6 +302,36 @@ describe('cancel-request at other moments', () => {
     h.send(signRequest({ id: 'third' }))
     await until(() => terminals(h.posted).length === 1)
     expect(terminals(h.posted)[0]).toMatchObject({ id: 'third', reason: 'busy' })
+  })
+
+  it('stop() ends a request at its confirm screen: a later confirm sends nothing', async () => {
+    const h = start()
+    let answer: (value: 'confirm' | 'cancel') => void = () => undefined
+    h.ui.answers.confirm = new Promise((resolve) => {
+      answer = resolve
+    })
+    h.send(executeRequest())
+    await until(() => h.ui.names().includes('showConfirm'))
+    h.runtime.stop()
+    answer('confirm')
+    await quiet(50)
+    expect(h.passkey.getPrf).not.toHaveBeenCalled()
+    expect(h.wallet.withSafeAccount).not.toHaveBeenCalled()
+    expect(h.sent).toEqual([])
+    expect(h.posted.filter((m) => m.type !== 'ready')).toEqual([])
+  })
+
+  it('stop() ends a request waiting on its passkey prompt', async () => {
+    const h = start()
+    const prompt = pendingPrompt(h)
+    h.send(signRequest())
+    await until(() => h.passkey.getPrf.mock.calls.length === 1)
+    h.runtime.stop()
+    const late = prompt.answer()
+    await quiet(50)
+    expect(h.wallet.withOwner).not.toHaveBeenCalled()
+    expect(h.signed).toEqual([])
+    expect(allZero(late)).toBe(true)
   })
 
   it('is ignored in create-popup mode', async () => {

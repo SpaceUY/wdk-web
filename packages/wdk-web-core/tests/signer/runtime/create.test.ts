@@ -7,8 +7,17 @@ import {
   decryptSeed,
   prfSalt,
 } from '@spaceuy/wdk-web-passkey'
+import { Buffer } from 'buffer'
 import { cached, fromRequest } from '../../../src/signer/runtime/seed-sources.js'
 import {
+  predictSafeAddress,
+  verifyPersonalMessage,
+  waitForUserOperation,
+  withOwner,
+  withSafeAccount,
+} from '../../../src/signer/wallet/wdk-account.js'
+import {
+  CHAIN_ID,
   MNEMONIC,
   OWNER,
   PRF,
@@ -45,6 +54,10 @@ vi.mock('../../../src/protocol/validate.js', async (importOriginal) => {
         : actual.parseHostToSignerWithId(data),
   }
 })
+
+// D16 vectors.
+const D16_OWNER = '0x0A7F345a161491C88BE8eDF6929cbe209D91D7c7'
+const D16_SAFE = '0x6b87C33dF02111f0c27E47DbBF36D456dF48e3c0'
 
 let harness: Harness | undefined
 
@@ -144,6 +157,50 @@ describe('runtime create flow', () => {
       reason: 'something went wrong, try again',
     })
     expect(h.posted.some((m) => m.type === 'wallet-created')).toBe(false)
+  })
+
+  it('leaves no store entry when the seed source cannot save it', async () => {
+    const store = createMemoryStore()
+    const h = popup({
+      seedSource: {
+        load: async () => '',
+        save: async () => {
+          throw new Error('upload failed')
+        },
+      },
+      seedStore: store,
+    })
+    h.send(createContext())
+    expect(await untilTerminal(h)).toMatchObject({
+      type: 'rejected',
+      code: 'failed',
+    })
+    expect(store.put).toHaveBeenCalledTimes(1)
+    expect(store.map.size).toBe(0)
+  })
+
+  it('stores, saves and posts nothing when stop() came during the passkey prompt', async () => {
+    const save = vi.fn(async () => undefined)
+    const h = popup({ seedSource: { load: async () => '', save } })
+    let finish: (value: { prfOutputAtCreate: ArrayBuffer; credentialId: ArrayBuffer }) => void =
+      () => undefined
+    h.passkey.create.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve
+        })
+    )
+    h.send(createContext())
+    await vi.waitFor(() => expect(h.passkey.create).toHaveBeenCalled())
+    h.runtime.stop()
+    const prf = h.issuePrf()
+    finish({ prfOutputAtCreate: prf, credentialId: new ArrayBuffer(1) })
+    await quiet(50)
+    expect(h.store?.put).not.toHaveBeenCalled()
+    expect(save).not.toHaveBeenCalled()
+    expect(h.wallet.generateMnemonic).not.toHaveBeenCalled()
+    expect(allZero(prf)).toBe(true)
+    expect(terminals(h.posted)).toEqual([])
   })
 
   it('seals the seed with the configured seed format only', async () => {
@@ -370,6 +427,58 @@ describe('runtime create flow', () => {
     expect(harness.ui.names()).not.toContain('showCreate')
     expect(terminals(harness.posted)).toEqual([])
   })
+})
+
+// AC7: create works in no-network mode, with the chain from deps.chainId (D23).
+describe('runtime create flow: no-network mode', () => {
+  it('posts wallet-created and predicts the Safe on the configured chain', async () => {
+    const h = popup({ network: null, chainId: CHAIN_ID })
+    h.send(createContext())
+    expect(await untilTerminal(h)).toMatchObject({
+      type: 'wallet-created',
+      safeAddress: SAFE,
+      ownerAddress: OWNER,
+    })
+    expect(h.wallet.predictSafeAddress).toHaveBeenCalledTimes(1)
+    // The fake only declares the owner; the runtime passes the network too.
+    const [owner, network] = h.wallet.predictSafeAddress.mock
+      .calls[0] as unknown as [
+      string,
+      { chainId: number },
+    ]
+    expect(owner).toBe(OWNER)
+    expect(network.chainId).toBe(CHAIN_ID)
+  })
+
+  it('with the real wallet layer, creates the D16 Safe and signs the challenge with the D16 owner', async () => {
+    globalThis.Buffer ??= Buffer as unknown as typeof globalThis.Buffer
+    const h = popup({
+      network: null,
+      chainId: CHAIN_ID,
+      wallet: {
+        generateMnemonic: () => MNEMONIC,
+        withOwner,
+        withSafeAccount,
+        predictSafeAddress,
+        waitForUserOperation,
+      },
+    })
+    h.send(createContext())
+    const result = await untilTerminal(h)
+    expect(result).toMatchObject({
+      type: 'wallet-created',
+      safeAddress: D16_SAFE.toLowerCase(),
+      ownerAddress: D16_OWNER,
+    })
+    if (result.type !== 'wallet-created') throw new Error('unexpected')
+    expect(
+      await verifyPersonalMessage({
+        address: D16_OWNER,
+        message: 'Register this wallet\nnonce-1',
+        signature: result.ownerSignature,
+      })
+    ).toBe(true)
+  }, 30_000)
 })
 
 describe('runtime create flow: D18', () => {

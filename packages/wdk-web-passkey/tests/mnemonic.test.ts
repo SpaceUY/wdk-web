@@ -20,11 +20,15 @@ const PHRASE =
 const EXAMPLE_VECTOR =
   'v1.AQIDBAUGBwgJCgsM.oL15csndP3Hihh6G4Atbd22FPpA7hl_MtTWsAVMtNLMVqOtI02p42El7fZolbqj--jpjLvkAN8l7dd444fCJ35VgcB4Vd9bAD1IXTGZdHFw82VyD2zan1YsQks8HNcNZ2jrDxpUPXXJDEoE2FvCvbulQCayEx-dwzPFTV7ScNOofy7J8cQnYNXIEUjGv6hmMa7YqcVyH89BzpZxonl4aEcbU6Vsquaw5X-cGvTer'
 const ADDRESS = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01'
+const CREDENTIAL_ID = Uint8Array.from({ length: 16 }, (_, i) => 200 + i)
 
 type PrfResults = { enabled?: boolean; results?: { first?: ArrayBuffer } }
 
 function credential(prf: PrfResults): unknown {
-  return { getClientExtensionResults: () => ({ prf }) }
+  return {
+    rawId: CREDENTIAL_ID.slice().buffer,
+    getClientExtensionResults: () => ({ prf }),
+  }
 }
 
 function prfCredential(bytes: Uint8Array): unknown {
@@ -45,6 +49,7 @@ type PrfOptions = {
   publicKey: {
     rp?: { id: string; name: string }
     rpId?: string
+    allowCredentials?: { type: string; id: BufferSource }[]
     user?: { name: string }
     extensions: { prf: { eval: { first: BufferSource } } }
   }
@@ -107,6 +112,52 @@ describe('createMnemonic', () => {
     ).resolves.toBe(PHRASE)
   })
 
+  it('binds the follow-up prompt to the passkey just created', async () => {
+    const { get } = stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: true })),
+      get: vi.fn().mockResolvedValue(prfCredential(PRF_OUTPUT)),
+    })
+
+    await createMnemonic({ ...CREATE_INPUT, generate: () => PHRASE })
+
+    const options = get.mock.calls[0]?.[0] as PrfOptions
+    const allow = options.publicKey.allowCredentials
+    expect(allow).toHaveLength(1)
+    expect(allow?.[0]?.type).toBe('public-key')
+    expect(new Uint8Array(allow?.[0]?.id as ArrayBuffer)).toEqual(CREDENTIAL_ID)
+  })
+
+  it.each([0, 16, 64])(
+    'falls back to the bound follow-up prompt when creation returns a %i-byte PRF output',
+    async (length) => {
+      const { create, get } = stubCredentials({
+        create: vi
+          .fn()
+          .mockResolvedValue(
+            credential({
+              enabled: true,
+              results: { first: new Uint8Array(length).fill(9).buffer },
+            })
+          ),
+        get: vi.fn().mockResolvedValue(prfCredential(PRF_OUTPUT)),
+      })
+      const generate = vi.fn(() => PHRASE)
+
+      const result = await createMnemonic({ ...CREATE_INPUT, generate })
+
+      expect(create).toHaveBeenCalledTimes(1)
+      expect(get).toHaveBeenCalledTimes(1)
+      expect(generate).toHaveBeenCalledTimes(1)
+      const options = get.mock.calls[0]?.[0] as PrfOptions
+      expect(
+        new Uint8Array(options.publicKey.allowCredentials?.[0]?.id as ArrayBuffer)
+      ).toEqual(CREDENTIAL_ID)
+      await expect(
+        decryptSeed(result.encryptedSeed, PRF_OUTPUT, FORMAT)
+      ).resolves.toBe(PHRASE)
+    }
+  )
+
   it('does not generate a mnemonic when the passkey is not created', async () => {
     stubCredentials({
       create: vi.fn().mockRejectedValue(new DOMException('x', 'NotAllowedError')),
@@ -162,6 +213,7 @@ describe('readMnemonic', () => {
     expect(create).not.toHaveBeenCalled()
     const options = get.mock.calls[0]?.[0] as PrfOptions
     expect(options.publicKey.rpId).toBe('signer.test')
+    expect(options.publicKey.allowCredentials).toBeUndefined()
     expect(saltOf(get)).toEqual(new Uint8Array(await prfSalt(FORMAT)))
   })
 

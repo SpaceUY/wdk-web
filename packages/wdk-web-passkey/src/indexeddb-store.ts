@@ -6,11 +6,20 @@ export type EncryptedSeedStore = {
   delete(safeAddress: string): Promise<void>
 }
 
-const DEFAULT_DB_NAME = 'wdk-web-secure-storage'
+const DEFAULT_DB_NAME = 'wdk-web-passkey'
 const STORE_NAME = 'encrypted-seeds'
 const DB_VERSION = 1
 const MAX_ENCRYPTED_LENGTH = 1024
 const ENCRYPTED_PATTERN = /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
+const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/
+
+/** The store key for an address. Anything else is refused before IndexedDB is opened. */
+function keyOf(safeAddress: string): string {
+  if (typeof safeAddress !== 'string' || !ADDRESS_PATTERN.test(safeAddress)) {
+    throw new TypeError('Invalid Safe address')
+  }
+  return safeAddress.toLowerCase()
+}
 
 function openDatabase(dbName: string): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -48,12 +57,14 @@ export function createIndexedDbSeedStore(input?: {
   const dbName = input?.dbName ?? DEFAULT_DB_NAME
   return {
     async get(safeAddress) {
+      const key = keyOf(safeAddress)
       const value = await run<unknown>(dbName, 'readonly', (store) =>
-        store.get(safeAddress.toLowerCase())
+        store.get(key)
       )
       return typeof value === 'string' ? value : null
     },
     async put(safeAddress, encryptedSeed) {
+      const key = keyOf(safeAddress)
       if (
         encryptedSeed.length > MAX_ENCRYPTED_LENGTH ||
         !ENCRYPTED_PATTERN.test(encryptedSeed)
@@ -61,13 +72,12 @@ export function createIndexedDbSeedStore(input?: {
         throw new InvalidSeedFormatError()
       }
       await run(dbName, 'readwrite', (store) =>
-        store.put(encryptedSeed, safeAddress.toLowerCase())
+        store.put(encryptedSeed, key)
       )
     },
     async delete(safeAddress) {
-      await run(dbName, 'readwrite', (store) =>
-        store.delete(safeAddress.toLowerCase())
-      )
+      const key = keyOf(safeAddress)
+      await run(dbName, 'readwrite', (store) => store.delete(key))
     },
   }
 }

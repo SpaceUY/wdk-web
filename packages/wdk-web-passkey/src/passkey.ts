@@ -60,19 +60,47 @@ function readPrf(
   return results.prf
 }
 
-/** Copies the browser's buffer so callers own (and may wipe) what they get. */
-function toArrayBuffer(
+const PRF_OUTPUT_LENGTH = 32
+
+/** The bytes of a buffer or view, or undefined when they cannot be read (e.g. a detached buffer). */
+function viewOf(source: BufferSource): Uint8Array | undefined {
+  try {
+    return ArrayBuffer.isView(source)
+      ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+      : new Uint8Array(source)
+  } catch {
+    return undefined
+  }
+}
+
+/** Copies a non-secret browser buffer (the credential id) so callers own what they get. */
+function copyOf(source: BufferSource | undefined): ArrayBuffer | undefined {
+  if (source === undefined) return undefined
+  return viewOf(source)?.slice().buffer
+}
+
+/**
+ * Takes the PRF output out of the browser's extension results: copies it, then zeroes the
+ * browser's bytes so the only live copy is the caller's. A detached or read-only source cannot
+ * make this throw. A copy that is not 32 bytes is wiped and counts as absent.
+ */
+function takePrfOutput(
   source: BufferSource | undefined
 ): ArrayBuffer | undefined {
   if (source === undefined) return undefined
-  if (ArrayBuffer.isView(source)) {
-    return new Uint8Array(
-      source.buffer,
-      source.byteOffset,
-      source.byteLength
-    ).slice().buffer
+  const view = viewOf(source)
+  if (!view) return undefined
+  const copy = view.slice()
+  try {
+    view.fill(0)
+  } catch {
+    // Read-only or detached source: nothing more can be wiped here.
   }
-  return new Uint8Array(source).slice().buffer
+  if (copy.byteLength !== PRF_OUTPUT_LENGTH) {
+    copy.fill(0)
+    return undefined
+  }
+  return copy.buffer
 }
 
 export async function detectPasskeySupport(): Promise<SupportReport> {
@@ -101,14 +129,15 @@ export async function detectPasskeySupport(): Promise<SupportReport> {
 /**
  * `salt`: the PRF input (prfSalt). `rpName`: the app name the OS shows next to the passkey.
  * Safari returns the PRF output at creation; Chrome only on a later get(), so
- * `prfOutputAtCreate` may be missing.
+ * `prfOutputAtCreate` may be missing (also when it is not 32 bytes). `credentialId` lets that
+ * later get() ask for this passkey only.
  */
 export async function createPasskey(input: {
   rpId: string
   rpName: string
   label: string
   salt: BufferSource
-}): Promise<{ prfOutputAtCreate?: ArrayBuffer }> {
+}): Promise<{ prfOutputAtCreate?: ArrayBuffer; credentialId: ArrayBuffer }> {
   const credentials = credentialsContainer()
   let credential: Credential | null
   try {
@@ -136,16 +165,28 @@ export async function createPasskey(input: {
     throw mapDomError(error)
   }
   if (!credential) throw new PasskeyError('unknown')
+  // Take (and wipe) the browser's PRF bytes first, so no early exit leaves them behind.
   const prf = readPrf(credential as PublicKeyCredential)
-  if (prf?.enabled === false) throw new PasskeyError('no-prf')
-  const prfOutputAtCreate = toArrayBuffer(prf?.results?.first)
-  return prfOutputAtCreate ? { prfOutputAtCreate } : {}
+  const prfOutputAtCreate = takePrfOutput(prf?.results?.first)
+  const credentialId = copyOf((credential as PublicKeyCredential).rawId)
+  if (prf?.enabled === false || !credentialId || credentialId.byteLength === 0) {
+    if (prfOutputAtCreate) new Uint8Array(prfOutputAtCreate).fill(0)
+    throw new PasskeyError(prf?.enabled === false ? 'no-prf' : 'unknown')
+  }
+  return prfOutputAtCreate
+    ? { prfOutputAtCreate, credentialId }
+    : { credentialId }
 }
 
-/** Discoverable unlock: the user picks their passkey; nothing about it is stored here. */
+/**
+ * Without `credentialId`: discoverable unlock, the user picks their passkey; nothing about it is
+ * stored here. With `credentialId`: only that passkey is offered (the follow-up after creation).
+ * Throws PasskeyError('no-prf') when the PRF output is missing or not 32 bytes.
+ */
 export async function getPrfOutput(input: {
   rpId: string
   salt: BufferSource
+  credentialId?: ArrayBuffer
 }): Promise<ArrayBuffer> {
   const credentials = credentialsContainer()
   let credential: Credential | null
@@ -154,6 +195,13 @@ export async function getPrfOutput(input: {
       publicKey: {
         challenge: randomBytes(32),
         rpId: input.rpId,
+        ...(input.credentialId === undefined
+          ? {}
+          : {
+              allowCredentials: [
+                { type: 'public-key', id: input.credentialId },
+              ],
+            }),
         userVerification: 'required',
         extensions: { prf: { eval: { first: input.salt } } },
       },
@@ -162,7 +210,7 @@ export async function getPrfOutput(input: {
     throw mapDomError(error)
   }
   if (!credential) throw new PasskeyError('unknown')
-  const output = toArrayBuffer(
+  const output = takePrfOutput(
     readPrf(credential as PublicKeyCredential)?.results?.first
   )
   if (!output) throw new PasskeyError('no-prf')

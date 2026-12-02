@@ -9,6 +9,9 @@ const ENCRYPTED =
   'v1.AQIDBAUGBwgJCgsM.EvjBVYlGXOUC-sRrt198NNAU9NNoDCgQU4SaGQU4AXHNfIB-zY5AWjmwycC8qGlEtqEvFt1ucHDGtS1uTXgr0On3BJW-AzLdjqWoHKHMuqCTFM8tAncb3g'
 const ADDRESS = '0xAbCdEf0123456789aBcDeF0123456789AbCdEf01'
 
+// Same address with every hex digit upper-cased; the `0x` prefix stays lowercase.
+const ADDRESS_UPPER = `0x${ADDRESS.slice(2).toUpperCase()}`
+
 let counter = 0
 const freshStore = () =>
   createIndexedDbSeedStore({ dbName: `test-db-${counter++}` })
@@ -60,7 +63,7 @@ describe('createIndexedDbSeedStore', () => {
     const store = freshStore()
     await store.put(ADDRESS, ENCRYPTED)
     await expect(store.get(ADDRESS.toLowerCase())).resolves.toBe(ENCRYPTED)
-    await expect(store.get(ADDRESS.toUpperCase())).resolves.toBe(ENCRYPTED)
+    await expect(store.get(ADDRESS_UPPER)).resolves.toBe(ENCRYPTED)
   })
 
   it('put replaces the previous value', async () => {
@@ -75,7 +78,7 @@ describe('createIndexedDbSeedStore', () => {
   it('delete removes it, whatever the address case', async () => {
     const store = freshStore()
     await store.put(ADDRESS, ENCRYPTED)
-    await store.delete(ADDRESS.toUpperCase())
+    await store.delete(ADDRESS_UPPER)
     await expect(store.get(ADDRESS)).resolves.toBeNull()
   })
 
@@ -114,7 +117,7 @@ describe('createIndexedDbSeedStore', () => {
   it('uses its default database name', async () => {
     await createIndexedDbSeedStore().put(ADDRESS, ENCRYPTED)
     const names = (await indexedDB.databases()).map(({ name }) => name)
-    expect(names).toEqual(['wdk-web-secure-storage'])
+    expect(names).toEqual(['wdk-web-passkey'])
   })
 
   it('stores only the encrypted string under the lowercase address', async () => {
@@ -144,5 +147,45 @@ describe('createIndexedDbSeedStore', () => {
     )
     db.close()
     await expect(store.get(ADDRESS)).resolves.toBeNull()
+  })
+
+  describe('refuses a key that is not an address, before opening IndexedDB', () => {
+    const invalid: [string, string][] = [
+      ['empty', ''],
+      ['no prefix', ADDRESS.slice(2)],
+      ['uppercase prefix', `0X${ADDRESS.slice(2)}`],
+      ['leading space', ` ${ADDRESS}`],
+      ['trailing space', `${ADDRESS} `],
+      ['too short', ADDRESS.slice(0, -1)],
+      ['too long', `${ADDRESS}0`],
+      ['non-hex digit', `${ADDRESS.slice(0, -1)}g`],
+      ['oversized', `0x${'a'.repeat(1_000_000)}`],
+    ]
+
+    it.each(invalid)('%s', async (_label, key) => {
+      const open = vi.spyOn(indexedDB, 'open')
+      const store = freshStore()
+      const attempts: [string, Promise<unknown>][] = [
+        ['get', store.get(key)],
+        ['put', store.put(key, ENCRYPTED)],
+        ['delete', store.delete(key)],
+      ]
+      for (const [, attempt] of attempts) {
+        const error = await attempt.catch((caught: unknown) => caught)
+        expect(error).toBeInstanceOf(TypeError)
+        expect((error as Error).message).toBe('Invalid Safe address')
+      }
+      expect(open).not.toHaveBeenCalled()
+      await expect(indexedDB.databases()).resolves.toEqual([])
+    })
+
+    it('rejects a key that is not a string', async () => {
+      const open = vi.spyOn(indexedDB, 'open')
+      const store = freshStore()
+      await expect(
+        store.get(undefined as unknown as string)
+      ).rejects.toBeInstanceOf(TypeError)
+      expect(open).not.toHaveBeenCalled()
+    })
   })
 })

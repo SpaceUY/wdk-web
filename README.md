@@ -14,7 +14,7 @@ It is split into a **signer**, a page you host on its own origin, and an **SDK**
 | [`@spaceuy/wdk-web-passkey`](packages/wdk-web-passkey) | Passkey + PRF, the encrypted seed format and a local IndexedDB store. No runtime dependencies. |
 | [`@spaceuy/wdk-backup-http`](packages/wdk-backup-http) | A seed source that keeps encrypted seeds on your backend over HTTP. Depends on core for types only. |
 
-All three are `private: true` at version 0.2.0: they are used from this workspace, not from npm. Two example apps show how they fit together:
+All three are `private: true` at version 0.2.1: they are used from this workspace or from the tarballs attached to a GitHub release, not from npm. Two example apps show how they fit together:
 
 - [`apps/signer-example`](apps/signer-example): a signer page, configured with `VITE_*` variables.
 - [`apps/host-example`](apps/host-example): a site that creates a wallet, signs a message, sends an asset and shows the recovery phrase.

@@ -2,7 +2,7 @@
 
 Passkey + PRF, the encrypted seed format and a local store for the encrypted seed. No runtime dependencies. It runs in the signer page; your site never imports it. See the [root README](../../README.md) for the format and the vector.
 
-Version 0.2.0, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-passkey": "workspace:*"`).
+Version 0.2.1, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
 
 ## Seed format
 

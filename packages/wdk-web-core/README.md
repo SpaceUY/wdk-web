@@ -2,7 +2,9 @@
 
 The host SDK, the host ↔ signer protocol, the signer runtime and the build helpers of wdk-web. See the [root README](../../README.md) for the big picture.
 
-Version 0.2.0, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-core": "workspace:*"`).
+Version 0.2.1, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
+
+`@spaceuy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
 
 | Entry | For | Imports |
 |---|---|---|

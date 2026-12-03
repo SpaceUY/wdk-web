@@ -1,7 +1,9 @@
 {
   "name": "@spaceuy/wdk-backup-http",
   "version": "0.2.1",
-  "private": true,
+  "publishConfig": {
+    "access": "public"
+  },
   "type": "module",
   "license": "Apache-2.0",
   "sideEffects": false,
@@ -21,7 +23,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "pnpm run build"
   },
   "devDependencies": {
     "jsdom": "31.0.1",

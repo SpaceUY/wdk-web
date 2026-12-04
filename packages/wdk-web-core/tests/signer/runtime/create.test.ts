@@ -6,7 +6,7 @@ import {
   WrongPasskeyError,
   decryptSeed,
   prfSalt,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import { Buffer } from 'buffer'
 import {
   createHttpBackupProvider,
@@ -42,7 +42,7 @@ import {
 
 // The node environment does not apply the `source` export condition, so the
 // passkey package is loaded from its source here.
-vi.mock('@spaceuy/wdk-web-passkey', () =>
+vi.mock('@space-uy/wdk-web-passkey', () =>
   import('../../../../wdk-web-passkey/src/index.js')
 )
 

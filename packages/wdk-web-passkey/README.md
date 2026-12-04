@@ -1,13 +1,13 @@
-# @spaceuy/wdk-web-passkey
+# @space-uy/wdk-web-passkey
 
 Passkey + PRF, the encrypted seed format and a local store for the encrypted seed. No runtime dependencies. It runs in the signer page; your site never imports it. See the [root README](../../README.md) for the format and the vector.
 
-Version 0.2.1, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-web-passkey`), or use it from this workspace (`"@space-uy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
 
 ## Seed format
 
 ```ts
-import { decryptSeed, encryptSeed, prfSalt, seedFormatFromNamespace } from '@spaceuy/wdk-web-passkey'
+import { decryptSeed, encryptSeed, prfSalt, seedFormatFromNamespace } from '@space-uy/wdk-web-passkey'
 
 const format = seedFormatFromNamespace('acme-wdk') // never change it once users have wallets
 // { prfLabel: 'acme-wdk-seed-v1', hkdfSalt: 'acme-wdk', hkdfInfo: 'acme-wdk-seed-wrap-v1' }
@@ -34,8 +34,8 @@ Errors are `PasskeyError` with a `code`: `cancelled`, `not-allowed`, `already-ex
 ```ts
 import {
   createIndexedDbSeedStore, createMnemonic, deleteMnemonic, readMnemonic, seedFormatFromNamespace,
-} from '@spaceuy/wdk-web-passkey'
-import { generateMnemonic } from '@spaceuy/wdk-web-core/signer' // any function that returns a phrase works
+} from '@space-uy/wdk-web-passkey'
+import { generateMnemonic } from '@space-uy/wdk-web-core/signer' // any function that returns a phrase works
 
 const format = seedFormatFromNamespace('acme-wdk')
 const store = createIndexedDbSeedStore() // database "wdk-web-passkey"; { dbName } to change it

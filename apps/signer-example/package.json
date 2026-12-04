@@ -12,9 +12,9 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@spaceuy/wdk-web-core": "workspace:*",
-    "@spaceuy/wdk-web-passkey": "workspace:*",
-    "@spaceuy/wdk-backup-http": "workspace:*",
+    "@space-uy/wdk-web-core": "workspace:*",
+    "@space-uy/wdk-web-passkey": "workspace:*",
+    "@space-uy/wdk-backup-http": "workspace:*",
     "buffer": "6.0.3"
   },
   "devDependencies": {

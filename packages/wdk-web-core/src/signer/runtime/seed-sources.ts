@@ -4,7 +4,7 @@ import {
   decryptSeed,
   prfSalt,
   type EncryptedSeedStore,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import type { SeedRequest, SeedSource } from '../../protocol/index.js'
 import {
   GENERIC_REASON,

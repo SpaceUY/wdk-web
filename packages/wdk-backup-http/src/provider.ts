@@ -1,4 +1,4 @@
-import type { SeedRequest } from '@spaceuy/wdk-web-core'
+import type { SeedRequest } from '@space-uy/wdk-web-core'
 import { SeedDownloadError } from './errors.js'
 
 export type HttpBackupProviderOptions = {

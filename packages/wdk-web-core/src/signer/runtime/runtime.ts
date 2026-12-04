@@ -6,7 +6,7 @@ import type {
   createPasskey,
   detectPasskeySupport,
   getPrfOutput,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import {
   DEFAULT_RESOLVED_LOCALE,
   isFromOrigin,

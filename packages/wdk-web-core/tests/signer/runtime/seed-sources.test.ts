@@ -4,7 +4,7 @@ import {
   InvalidSeedFormatError,
   PasskeyError,
   WrongPasskeyError,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import { toFailure } from '../../../src/signer/reasons.js'
 import {
   SeedUnavailableError,

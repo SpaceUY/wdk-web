@@ -7,7 +7,7 @@ import {
   type AssetDisplay,
   type SignerPolicies,
   type WdkPolicy,
-} from '@spaceuy/wdk-web-core/signer'
+} from '@space-uy/wdk-web-core/signer'
 
 type CallLike = { to: string; value: bigint | string; data: string }
 

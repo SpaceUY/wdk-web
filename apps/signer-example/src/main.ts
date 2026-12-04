@@ -1,10 +1,10 @@
-// The example signer: the page the host site embeds. It wires the runtime from `@spaceuy/wdk-web-core`
+// The example signer: the page the host site embeds. It wires the runtime from `@space-uy/wdk-web-core`
 // to this app's settings, rules and screens. The seed is random, stored only encrypted with the
 // user's passkey, and opened in this page's memory for one action at a time.
 import './zod-jitless'
 import './styles.css'
 import { Buffer } from 'buffer'
-import { createHttpBackupProvider, fromBackend } from '@spaceuy/wdk-backup-http'
+import { createHttpBackupProvider, fromBackend } from '@space-uy/wdk-backup-http'
 import {
   createDomSignerUi,
   cached,
@@ -17,13 +17,13 @@ import {
   withSafeAccount,
   type SeedSource,
   type SignerRuntimeDeps,
-} from '@spaceuy/wdk-web-core/signer'
+} from '@space-uy/wdk-web-core/signer'
 import {
   createIndexedDbSeedStore,
   createPasskey,
   detectPasskeySupport,
   getPrfOutput,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import { loadConfig, misconfiguredReady, type SignerConfig } from './config'
 import { examplePolicies } from './policy'
 

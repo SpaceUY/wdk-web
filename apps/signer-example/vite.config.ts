@@ -2,7 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defaultClientConditions, loadEnv } from 'vite'
 import { defineConfig } from 'vitest/config'
 // Vite loads this file before any `source` condition applies, so a package import would need the
-// workspace's `dist` to be built first. The relative path is the same module, `@spaceuy/wdk-web-core/build`.
+// workspace's `dist` to be built first. The relative path is the same module, `@space-uy/wdk-web-core/build`.
 import { wdkSignerSecurity } from '../../packages/wdk-web-core/src/build/index'
 
 // The signer runs on its own origin so the host page can't read its memory.

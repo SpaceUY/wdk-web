@@ -2,7 +2,7 @@
 // ported from REF/packages/wdk-web-core/tests/signer/runtime.execute.test.ts
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { PolicyViolationError } from '@tetherto/wdk-policies'
-import { PasskeyError } from '@spaceuy/wdk-web-passkey'
+import { PasskeyError } from '@space-uy/wdk-web-passkey'
 import { cached, fromRequest } from '../../../src/signer/runtime/seed-sources.js'
 import type { Presenter } from '../../../src/signer/presenter.js'
 import {
@@ -37,7 +37,7 @@ import {
   type HarnessOptions,
 } from '../fakes.js'
 
-vi.mock('@spaceuy/wdk-web-passkey', () =>
+vi.mock('@space-uy/wdk-web-passkey', () =>
   import('../../../../wdk-web-passkey/src/index.js')
 )
 

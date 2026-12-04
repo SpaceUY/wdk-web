@@ -1,5 +1,5 @@
 {
-  "name": "@spaceuy/wdk-web-core",
+  "name": "@space-uy/wdk-web-core",
   "version": "0.2.1",
   "publishConfig": {
     "access": "public"
@@ -48,17 +48,17 @@
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
     "vite": "8.4.0",
-    "@spaceuy/wdk-web-passkey": "workspace:*"
+    "@space-uy/wdk-web-passkey": "workspace:*"
   },
   "peerDependencies": {
     "vite": "8.4.0",
-    "@spaceuy/wdk-web-passkey": "workspace:^"
+    "@space-uy/wdk-web-passkey": "workspace:^"
   },
   "peerDependenciesMeta": {
     "vite": {
       "optional": true
     },
-    "@spaceuy/wdk-web-passkey": {
+    "@space-uy/wdk-web-passkey": {
       "optional": true
     }
   }

@@ -10,11 +10,11 @@ It is split into a **signer**, a page you host on its own origin, and an **SDK**
 
 | Package | What it is |
 |---|---|
-| [`@spaceuy/wdk-web-core`](packages/wdk-web-core) | The host SDK (`createWdkWeb`), the host ↔ signer message protocol, the signer runtime (`@spaceuy/wdk-web-core/signer`) and the security headers and Vite plugin (`@spaceuy/wdk-web-core/build`). |
-| [`@spaceuy/wdk-web-passkey`](packages/wdk-web-passkey) | Passkey + PRF, the encrypted seed format and a local IndexedDB store. No runtime dependencies. |
-| [`@spaceuy/wdk-backup-http`](packages/wdk-backup-http) | A seed source that keeps encrypted seeds on your backend over HTTP. Depends on core for types only. |
+| [`@space-uy/wdk-web-core`](packages/wdk-web-core) | The host SDK (`createWdkWeb`), the host ↔ signer message protocol, the signer runtime (`@space-uy/wdk-web-core/signer`) and the security headers and Vite plugin (`@space-uy/wdk-web-core/build`). |
+| [`@space-uy/wdk-web-passkey`](packages/wdk-web-passkey) | Passkey + PRF, the encrypted seed format and a local IndexedDB store. No runtime dependencies. |
+| [`@space-uy/wdk-backup-http`](packages/wdk-backup-http) | A seed source that keeps encrypted seeds on your backend over HTTP. Depends on core for types only. |
 
-All three are `private: true` at version 0.2.1: they are used from this workspace or from the tarballs attached to a GitHub release, not from npm. Two example apps show how they fit together:
+All three are published to npm under the `@space-uy` scope (version 0.2.1); the tarballs attached to a GitHub release and this workspace work too. Two example apps show how they fit together:
 
 - [`apps/signer-example`](apps/signer-example): a signer page, configured with `VITE_*` variables.
 - [`apps/host-example`](apps/host-example): a site that creates a wallet, signs a message, sends an asset and shows the recovery phrase.
@@ -86,7 +86,7 @@ The format never changes: a change would stop every existing seed from opening.
 ## The SDK, in short
 
 ```ts
-import { createWdkWeb, WdkWebError } from '@spaceuy/wdk-web-core'
+import { createWdkWeb, WdkWebError } from '@space-uy/wdk-web-core'
 
 const wallet = createWdkWeb({ signerOrigin: 'https://signer.example.com', name: 'Acme' })
 const info = await wallet.ready // { supported, chainId, canExecute, reason? }
@@ -105,7 +105,7 @@ The full API, with every method and error code, is in [`packages/wdk-web-core`](
 
 ## Host the signer
 
-The signer is a Vite app that calls `startSignerRuntime` from `@spaceuy/wdk-web-core/signer`. `apps/signer-example` is a complete one: copy it and replace its rules (`src/policy.ts`), its settings (`src/config.ts`) and its screens if you want your own. Build it as static files:
+The signer is a Vite app that calls `startSignerRuntime` from `@space-uy/wdk-web-core/signer`. `apps/signer-example` is a complete one: copy it and replace its rules (`src/policy.ts`), its settings (`src/config.ts`) and its screens if you want your own. Build it as static files:
 
 ```sh
 VITE_WDK_SEED_NAMESPACE=acme-wdk VITE_WDK_APP_NAME=Acme VITE_HOST_ORIGIN=https://app.example.com \
@@ -144,7 +144,7 @@ The build adds a strict Content-Security-Policy to the page (`default-src 'none'
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`.
 - No `Cross-Origin-Opener-Policy`: the creation popup needs `window.opener` to answer your site.
 
-The Vite plugin `wdkSignerSecurity` from `@spaceuy/wdk-web-core/build` does this; see [its README](packages/wdk-web-core/README.md#build-security-headers-and-the-vite-plugin).
+The Vite plugin `wdkSignerSecurity` from `@space-uy/wdk-web-core/build` does this; see [its README](packages/wdk-web-core/README.md#build-security-headers-and-the-vite-plugin).
 
 ## The signer's domain is permanent
 

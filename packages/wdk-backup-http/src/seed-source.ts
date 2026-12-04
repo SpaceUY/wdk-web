@@ -1,4 +1,4 @@
-import type { SeedSource } from '@spaceuy/wdk-web-core'
+import type { SeedSource } from '@space-uy/wdk-web-core'
 import { SeedDownloadError } from './errors.js'
 import type { HttpBackupProvider } from './provider.js'
 

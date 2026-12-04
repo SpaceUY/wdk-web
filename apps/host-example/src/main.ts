@@ -1,7 +1,7 @@
-// The example host site: it embeds the signer through `@spaceuy/wdk-web-core` and asks it to create a
+// The example host site: it embeds the signer through `@space-uy/wdk-web-core` and asks it to create a
 // wallet, sign a message, send an asset and show the recovery phrase. It never sees the seed.
 import './styles.css'
-import { createWdkWeb, WdkWebError, type CreatedWallet } from '@spaceuy/wdk-web-core'
+import { createWdkWeb, WdkWebError, type CreatedWallet } from '@space-uy/wdk-web-core'
 
 const SIGNER_ORIGIN = (import.meta.env.VITE_SIGNER_ORIGIN as string | undefined)?.trim() || 'http://localhost:5174'
 const STORAGE_KEY = 'example-wallet'

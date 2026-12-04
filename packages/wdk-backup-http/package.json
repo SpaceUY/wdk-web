@@ -1,5 +1,5 @@
 {
-  "name": "@spaceuy/wdk-backup-http",
+  "name": "@space-uy/wdk-backup-http",
   "version": "0.2.1",
   "publishConfig": {
     "access": "public"
@@ -30,9 +30,9 @@
     "jsdom": "31.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2",
-    "@spaceuy/wdk-web-core": "workspace:*"
+    "@space-uy/wdk-web-core": "workspace:*"
   },
   "peerDependencies": {
-    "@spaceuy/wdk-web-core": "workspace:^"
+    "@space-uy/wdk-web-core": "workspace:^"
   }
 }

@@ -1,23 +1,23 @@
-# @spaceuy/wdk-web-core
+# @space-uy/wdk-web-core
 
 The host SDK, the host ↔ signer protocol, the signer runtime and the build helpers of wdk-web. See the [root README](../../README.md) for the big picture.
 
-Version 0.2.1, `private: true`: use it from this workspace (`"@spaceuy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use it from this workspace (`"@space-uy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
 
-`@spaceuy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
+`@space-uy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
 
 | Entry | For | Imports |
 |---|---|---|
-| `@spaceuy/wdk-web-core` | Your site: `createWdkWeb`, `WdkWebError`, the protocol types and guards | Nothing outside its own `client/` and `protocol/` folders. No WDK. |
-| `@spaceuy/wdk-web-core/signer` | The signer page: `startSignerRuntime`, the wallet layer, decoders, the DOM screens | `@spaceuy/wdk-web-passkey` and WDK |
-| `@spaceuy/wdk-web-core/build` | The signer's build (Node): security headers and the Vite plugin | `vite` (optional peer dependency) |
+| `@space-uy/wdk-web-core` | Your site: `createWdkWeb`, `WdkWebError`, the protocol types and guards | Nothing outside its own `client/` and `protocol/` folders. No WDK. |
+| `@space-uy/wdk-web-core/signer` | The signer page: `startSignerRuntime`, the wallet layer, decoders, the DOM screens | `@space-uy/wdk-web-passkey` and WDK |
+| `@space-uy/wdk-web-core/build` | The signer's build (Node): security headers and the Vite plugin | `vite` (optional peer dependency) |
 
-Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Outside the workspace, build the packages first (`pnpm --filter @spaceuy/wdk-web-core build`).
+Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Outside the workspace, build the packages first (`pnpm --filter @space-uy/wdk-web-core build`).
 
 ## Host SDK
 
 ```ts
-import { createWdkWeb, WdkWebError } from '@spaceuy/wdk-web-core'
+import { createWdkWeb, WdkWebError } from '@space-uy/wdk-web-core'
 
 const wallet = createWdkWeb({ signerOrigin: 'https://signer.example.com', name: 'Acme' })
 
@@ -80,7 +80,7 @@ It adds a `<dialog>` with the signer's iframe to `document.body`, so call it in 
 | `sendTransfer({ token, to, amount, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. Encodes one ERC-20 `transfer(to, amount)` call and calls `execute`. `amount` is a `bigint`. |
 | `destroy()` | Nothing. |
 
-`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@spaceuy/wdk-backup-http`](../wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
+`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@space-uy/wdk-backup-http`](../wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
 
 `expectedAddress` makes the signer refuse to act if the user picks another wallet's passkey.
 
@@ -115,10 +115,10 @@ Also exported: `PROTOCOL_VERSION`, the message types (`HostToSigner`, `SignerToH
 import {
   createDomSignerUi, fromRequest, generateMnemonic, predictSafeAddress, startSignerRuntime,
   waitForUserOperation, withOwner, withSafeAccount,
-} from '@spaceuy/wdk-web-core/signer'
+} from '@space-uy/wdk-web-core/signer'
 import {
   createIndexedDbSeedStore, createPasskey, detectPasskeySupport, getPrfOutput, seedFormatFromNamespace,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 
 startSignerRuntime({
   hostOrigin: 'https://app.example.com', // the one site allowed to talk to the signer
@@ -160,7 +160,7 @@ startSignerRuntime({
 
 ```ts
 // vite.config.ts of the signer
-import { wdkSignerSecurity } from '@spaceuy/wdk-web-core/build'
+import { wdkSignerSecurity } from '@space-uy/wdk-web-core/build'
 
 export default {
   plugins: wdkSignerSecurity({

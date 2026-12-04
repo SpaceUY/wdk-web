@@ -1,5 +1,5 @@
 {
-  "name": "@spaceuy/wdk-web-passkey",
+  "name": "@space-uy/wdk-web-passkey",
   "version": "0.2.1",
   "publishConfig": {
     "access": "public"

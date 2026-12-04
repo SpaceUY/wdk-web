@@ -29,7 +29,7 @@ import {
   type HarnessOptions,
 } from '../fakes.js'
 
-vi.mock('@spaceuy/wdk-web-passkey', () =>
+vi.mock('@space-uy/wdk-web-passkey', () =>
   import('../../../../wdk-web-passkey/src/index.js')
 )
 

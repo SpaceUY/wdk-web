@@ -1,19 +1,19 @@
-# @spaceuy/wdk-backup-http
+# @space-uy/wdk-backup-http
 
-A seed source for the signer that keeps encrypted seeds on your backend, over HTTP. The backend only ever sees the encrypted seed (`v1.<iv>.<ciphertext+tag>`), which is useless without the user's passkey. Depends on `@spaceuy/wdk-web-core` for types only.
+A seed source for the signer that keeps encrypted seeds on your backend, over HTTP. The backend only ever sees the encrypted seed (`v1.<iv>.<ciphertext+tag>`), which is useless without the user's passkey. Depends on `@space-uy/wdk-web-core` for types only.
 
-Version 0.2.1, `private: true`: use it from this workspace (`"@spaceuy/wdk-backup-http": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-backup-http`), or use it from this workspace (`"@space-uy/wdk-backup-http": "workspace:*"`) or from the tarballs of a GitHub release.
 
-`@spaceuy/wdk-web-core` is a peer dependency: install it next to this package.
+`@space-uy/wdk-web-core` is a peer dependency: install it next to this package.
 
 ## Use
 
 In the signer, instead of `fromRequest()`:
 
 ```ts
-import { createHttpBackupProvider, fromBackend } from '@spaceuy/wdk-backup-http'
-import { cached, startSignerRuntime } from '@spaceuy/wdk-web-core/signer'
-import { createIndexedDbSeedStore } from '@spaceuy/wdk-web-passkey'
+import { createHttpBackupProvider, fromBackend } from '@space-uy/wdk-backup-http'
+import { cached, startSignerRuntime } from '@space-uy/wdk-web-core/signer'
+import { createIndexedDbSeedStore } from '@space-uy/wdk-web-passkey'
 
 const provider = createHttpBackupProvider({ url: 'https://api.example.com/wallet/seed' })
 

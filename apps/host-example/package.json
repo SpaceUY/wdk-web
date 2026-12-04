@@ -11,7 +11,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@spaceuy/wdk-web-core": "workspace:*"
+    "@space-uy/wdk-web-core": "workspace:*"
   },
   "devDependencies": {
     "typescript": "~6.0.3",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseSignerToHost } from '@spaceuy/wdk-web-core'
+import { parseSignerToHost } from '@space-uy/wdk-web-core'
 import { ConfigError, loadConfig, misconfiguredReady } from '../src/config'
 
 const ENTRY_POINT = '0x0000000071727De22E5E9d8BAf0edAc6f37da032'

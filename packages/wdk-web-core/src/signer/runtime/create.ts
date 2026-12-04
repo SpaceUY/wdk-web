@@ -1,5 +1,5 @@
 // ported from REF/packages/wdk-web-core/src/signer/create.ts
-import { encryptSeed, prfSalt } from '@spaceuy/wdk-web-passkey'
+import { encryptSeed, prfSalt } from '@space-uy/wdk-web-passkey'
 import type { HostToSigner } from '../../protocol/index.js'
 import {
   CANCELLED_REASON,

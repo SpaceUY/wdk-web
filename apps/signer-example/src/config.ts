@@ -1,8 +1,8 @@
 // The signer's build-time settings, read from VITE_* variables (process env or .env.local).
 // Nothing here touches the network or the DOM, so it can be tested on its own.
-import { seedFormatFromNamespace, type SeedFormat } from '@spaceuy/wdk-web-passkey'
-import type { SignerToHost } from '@spaceuy/wdk-web-core'
-import type { AssetDisplay, NetworkConfig } from '@spaceuy/wdk-web-core/signer'
+import { seedFormatFromNamespace, type SeedFormat } from '@space-uy/wdk-web-passkey'
+import type { SignerToHost } from '@space-uy/wdk-web-core'
+import type { AssetDisplay, NetworkConfig } from '@space-uy/wdk-web-core/signer'
 
 export type Env = Record<string, string | undefined>
 

@@ -41,7 +41,7 @@ importers:
 
   apps/host-example:
     dependencies:
-      '@spaceuy/wdk-web-core':
+      '@space-uy/wdk-web-core':
         specifier: workspace:*
         version: link:../../packages/wdk-web-core
     devDependencies:
@@ -60,13 +60,13 @@ importers:
 
   apps/signer-example:
     dependencies:
-      '@spaceuy/wdk-backup-http':
+      '@space-uy/wdk-backup-http':
         specifier: workspace:*
         version: link:../../packages/wdk-backup-http
-      '@spaceuy/wdk-web-core':
+      '@space-uy/wdk-web-core':
         specifier: workspace:*
         version: link:../../packages/wdk-web-core
-      '@spaceuy/wdk-web-passkey':
+      '@space-uy/wdk-web-passkey':
         specifier: workspace:*
         version: link:../../packages/wdk-web-passkey
       buffer:
@@ -88,7 +88,7 @@ importers:
 
   packages/wdk-backup-http:
     devDependencies:
-      '@spaceuy/wdk-web-core':
+      '@space-uy/wdk-web-core':
         specifier: workspace:*
         version: link:../wdk-web-core
       jsdom:
@@ -119,7 +119,7 @@ importers:
         specifier: 6.0.3
         version: 6.0.3
     devDependencies:
-      '@spaceuy/wdk-web-passkey':
+      '@space-uy/wdk-web-passkey':
         specifier: workspace:*
         version: link:../wdk-web-passkey
       jsdom:

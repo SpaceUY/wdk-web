@@ -5,7 +5,7 @@ import {
   encryptSeed,
   type SeedFormat,
   type SupportReport,
-} from '@spaceuy/wdk-web-passkey'
+} from '@space-uy/wdk-web-passkey'
 import type {
   Call,
   SeedSource,

@@ -15,6 +15,7 @@ const HASH = /^0x[0-9a-fA-F]{64}$/
 const SIGNATURE = /^0x([0-9a-fA-F]{2}){1,1024}$/
 const SEED = /^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 const TOKEN = /^[\x21-\x7e]+$/
+const ATTESTATION = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/
 // Something a person can see: not whitespace and not a format character
 // (zero width, joiners, marks, soft hyphen, word joiner).
 const VISIBLE = /[^\p{White_Space}\p{Cf}]/u
@@ -23,6 +24,7 @@ const MAX_LABEL = 64
 const MAX_MESSAGE = 1024
 const MAX_NONCE = 128
 const MAX_TOKEN = 4096
+const MAX_ATTESTATION = 8192
 const MAX_CALLS = 16
 const MAX_REASON = 200
 const MAX_SEED = 1024
@@ -246,11 +248,26 @@ function parseExecuteRequest(
   record: UnknownRecord,
   id: string
 ): HostToSigner | null {
-  if (!onlyKeys(record, [...WALLET_REQUEST_KEYS, 'calls'])) return null
+  if (!onlyKeys(record, [...WALLET_REQUEST_KEYS, 'calls', 'attestation'])) {
+    return null
+  }
   const calls = parseCalls(record.calls)
   const fields = parseWalletRequestFields(record)
   if (calls === null || fields === null) return null
-  return { v: PROTOCOL_VERSION, type: 'execute-request', id, calls, ...fields }
+  let attestation: string | undefined
+  if (record.attestation !== undefined) {
+    const token = boundedString(record.attestation, MAX_ATTESTATION)
+    if (token === null || !ATTESTATION.test(token)) return null
+    attestation = token
+  }
+  return {
+    v: PROTOCOL_VERSION,
+    type: 'execute-request',
+    id,
+    calls,
+    ...(attestation !== undefined && { attestation }),
+    ...fields,
+  }
 }
 
 function parseSignMessageRequest(

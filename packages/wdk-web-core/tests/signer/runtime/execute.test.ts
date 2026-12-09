@@ -171,6 +171,33 @@ describe('runtime execute flow: confirmation', () => {
     })
   })
 
+  it('passes attestation to the presenter', async () => {
+    const present = vi.fn<Presenter>(async () => ({
+      title: 't',
+      rows: [],
+      operations: [],
+    }))
+    const attestation = 'eyJhbGciOiJFUzI1NiJ9.eyJhIjoxfQ.c2ln_-09'
+    const h = start({ present })
+    h.send(executeRequest({ attestation }))
+    await until(() => terminals(h.posted).length === 1)
+    expect(present).toHaveBeenCalledWith(
+      expect.objectContaining({ attestation })
+    )
+  })
+
+  it('leaves attestation out of the presenter input when the request has none', async () => {
+    const present = vi.fn<Presenter>(async () => ({
+      title: 't',
+      rows: [],
+      operations: [],
+    }))
+    const h = start({ present })
+    h.send(executeRequest())
+    await until(() => terminals(h.posted).length === 1)
+    expect(present.mock.calls[0]?.[0]).not.toHaveProperty('attestation')
+  })
+
   it('a presenter failure ends the request with a fixed reason', async () => {
     const h = start({
       present: async () => {

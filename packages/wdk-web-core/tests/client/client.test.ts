@@ -441,6 +441,47 @@ describe('execute', () => {
     await promise
   })
 
+  it('forwards attestation in the execute-request message', async () => {
+    const harness = setup()
+    web = harness.web
+    const attestation = 'eyJhbGciOiJFUzI1NiJ9.eyJhIjoxfQ.c2ln_-09'
+    emit(harness.frameWindow, READY)
+    void web
+      .execute({ calls: [CALL], expectedAddress: SAFE, encryptedSeed: SEED, attestation })
+      .catch(() => undefined)
+    await flush()
+    expect(lastPosted(harness.framePost)).toMatchObject({
+      type: 'execute-request',
+      attestation,
+    })
+  })
+
+  it('omits attestation when none is given', async () => {
+    const harness = setup()
+    web = harness.web
+    emit(harness.frameWindow, READY)
+    void web
+      .execute({ calls: [CALL], expectedAddress: SAFE, encryptedSeed: SEED })
+      .catch(() => undefined)
+    await flush()
+    expect(lastPosted(harness.framePost)).not.toHaveProperty('attestation')
+  })
+
+  it('rejects an invalid attestation as invalid-request without posting', async () => {
+    const harness = setup()
+    web = harness.web
+    emit(harness.frameWindow, READY)
+    await expect(
+      web.execute({
+        calls: [CALL],
+        expectedAddress: SAFE,
+        encryptedSeed: SEED,
+        attestation: 'not-a-token',
+      })
+    ).rejects.toMatchObject({ code: 'invalid-request' })
+    expect(harness.framePost).not.toHaveBeenCalled()
+  })
+
   it('passes the encrypted seed and never asks for a token it was not given', async () => {
     const harness = setup()
     web = harness.web

@@ -17,6 +17,9 @@ export type HostToSigner =
       type: 'execute-request'
       id: string
       calls: Call[]
+      // Compact token the host's backend made for exactly these calls; only
+      // the signer checks it.
+      attestation?: string
       expectedAddress: string
       encryptedSeed?: string
       accessToken?: string

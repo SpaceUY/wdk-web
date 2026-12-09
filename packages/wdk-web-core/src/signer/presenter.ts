@@ -21,6 +21,8 @@ export type Presenter = (input: {
   locale: ResolvedLocale
   hostOrigin: string
   gas: GasConfig
+  // From the request, not verified here: a presenter that relies on it checks it.
+  attestation?: string
 }) => Promise<ConfirmView>
 
 const defaultChainName = (chainId: number): string => `Chain ${chainId}`

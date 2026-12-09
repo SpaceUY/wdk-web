@@ -102,6 +102,59 @@ describe('parseHostToSigner round trips', () => {
   })
 })
 
+describe('attestation on execute-request', () => {
+  const TOKEN = 'eyJhbGciOiJFUzI1NiJ9.eyJhIjoxfQ.c2ln_-09'
+
+  it('accepts an execute-request with a compact attestation', () => {
+    const request = { ...validExecute(), attestation: TOKEN }
+    expect(parseHostToSigner(request)).toEqual(request)
+    expect(parseHostToSignerWithId(request)).toEqual({ ok: request })
+  })
+
+  it('accepts a attestation of exactly 8192 characters', () => {
+    const request = {
+      ...validExecute(),
+      attestation: `a.b.${'c'.repeat(8192 - 4)}`,
+    }
+    expect(parseHostToSigner(request)).toEqual(request)
+  })
+
+  it('accepts an execute-request without attestation and does not add the key', () => {
+    expect(parseHostToSigner(validExecute())).not.toHaveProperty('attestation')
+  })
+
+  it.each([
+    ['empty', ''],
+    ['over 8192 characters', `a.b.${'c'.repeat(8192 - 3)}`],
+    ['two segments', 'aaa.bbb'],
+    ['four segments', 'aaa.bbb.ccc.ddd'],
+    ['an empty segment', 'aaa..ccc'],
+    ['characters outside base64url', 'aaa.b+b.ccc'],
+    ['padding', 'aaa.bbb.cc=='],
+    ['whitespace', 'aaa.bbb.ccc '],
+    ['a newline', 'aaa.bbb.ccc\n'],
+    ['a number', 5],
+    ['null', null],
+    ['an object', {}],
+  ])('rejects a attestation that is %s', (_name, attestation) => {
+    expect(parseHostToSigner({ ...validExecute(), attestation })).toBeNull()
+    expect(
+      parseHostToSignerWithId({ ...validExecute(), attestation })
+    ).toEqual({ invalidId: 'req_1-A' })
+  })
+
+  it('rejects attestation on sign-message-request and reveal-request', () => {
+    expect(parseHostToSigner({ ...validSign(), attestation: TOKEN })).toBeNull()
+    expect(parseHostToSigner({ ...validReveal(), attestation: TOKEN })).toBeNull()
+  })
+
+  it('still rejects other unknown keys on execute-request', () => {
+    expect(
+      parseHostToSigner({ ...validExecute(), attestation: TOKEN, extra: 'x' })
+    ).toBeNull()
+  })
+})
+
 describe('host message limits (at the limit and one past it)', () => {
   const challenge = (over: Partial<{ message: string; nonce: string }>) => ({
     ...validCreate(),

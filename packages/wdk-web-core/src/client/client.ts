@@ -69,6 +69,7 @@ export type WdkWeb = {
     input: SeedInput & {
       calls: Call[]
       expectedAddress: string
+      attestation?: string
       locale?: string
     }
   ): Promise<ExecuteResult>
@@ -701,6 +702,9 @@ export function createWdkWeb(options: WdkWebOptions): WdkWeb {
     return startRequest('execute', input, (record) => ({
       type: 'execute-request',
       calls: record.calls,
+      ...(record.attestation === undefined
+        ? {}
+        : { attestation: record.attestation }),
     }))
   }
 

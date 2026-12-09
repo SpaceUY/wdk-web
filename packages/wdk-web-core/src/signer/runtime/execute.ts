@@ -97,7 +97,8 @@ async function finish(
 function buildView(
   ctx: FlowContext,
   items: { call: Call; decoded: DecodedCall }[],
-  safe: string
+  safe: string,
+  attestation: string | undefined
 ): Promise<ConfirmView> {
   const { deps } = ctx
   const present = deps.present ?? createDefaultPresenter({ asset: deps.asset })
@@ -110,6 +111,7 @@ function buildView(
         locale: ctx.locale,
         hostOrigin: deps.hostOrigin,
         gas: ctx.network.gas,
+        ...(attestation !== undefined && { attestation }),
       })
     )
     .catch(() => {
@@ -140,7 +142,7 @@ export async function handleExecute(
     throw new SignerFailure('denied-by-policy', NO_RULES_REASON)
   }
   const safe = req.expectedAddress.toLowerCase()
-  const view = await flow.guard(buildView(ctx, checked.decoded, safe))
+  const view = await flow.guard(buildView(ctx, checked.decoded, safe, req.attestation))
   const answer = await flow.ask(() => deps.ui.showConfirm({ view }))
   if (answer === 'cancel') {
     throw new SignerFailure('cancelled', CANCELLED_REASON)

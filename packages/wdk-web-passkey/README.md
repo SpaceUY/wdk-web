@@ -2,7 +2,7 @@
 
 Passkey + PRF, the encrypted seed format and a local store for the encrypted seed. No runtime dependencies. It runs in the signer page; your site never imports it. See the [root README](../../README.md) for the format and the vector.
 
-Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-web-passkey`), or use it from this workspace (`"@space-uy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-passkey`), or use it from this workspace (`"@space-uy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
 
 ## Seed format
 

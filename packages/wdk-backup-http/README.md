@@ -2,7 +2,7 @@
 
 A seed source for the signer that keeps encrypted seeds on your backend, over HTTP. The backend only ever sees the encrypted seed (`v1.<iv>.<ciphertext+tag>`), which is useless without the user's passkey. Depends on `@space-uy/wdk-web-core` for types only.
 
-Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-backup-http`), or use it from this workspace (`"@space-uy/wdk-backup-http": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-backup-http`), or use it from this workspace (`"@space-uy/wdk-backup-http": "workspace:*"`) or from the tarballs of a GitHub release.
 
 `@space-uy/wdk-web-core` is a peer dependency: install it next to this package.
 

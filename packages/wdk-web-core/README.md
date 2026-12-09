@@ -2,7 +2,7 @@
 
 The host SDK, the host ↔ signer protocol, the signer runtime and the build helpers of wdk-web. See the [root README](../../README.md) for the big picture.
 
-Version 0.2.1. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use it from this workspace (`"@space-uy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
+Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use it from this workspace (`"@space-uy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
 
 `@space-uy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
 

@@ -61,7 +61,9 @@ describe('host SDK entry', () => {
 
   beforeAll(() => {
     // The real build config, written to a scratch folder so the test does not
-    // depend on (or clobber) a previous `build`.
+    // depend on (or clobber) a previous `build`. `--noCheck` because the build
+    // config resolves the other packages from their `dist`, which a fresh clone
+    // does not have yet; `pnpm typecheck` checks the types.
     outDir = mkdtempSync(join(tmpdir(), 'wdk-web-core-dist-'))
     execFileSync(
       process.execPath,
@@ -71,6 +73,7 @@ describe('host SDK entry', () => {
         join(packageRoot, 'tsconfig.build.json'),
         '--outDir',
         outDir,
+        '--noCheck',
       ],
       { cwd: packageRoot, stdio: 'pipe' }
     )

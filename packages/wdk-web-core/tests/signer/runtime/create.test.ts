@@ -40,8 +40,8 @@ import {
   type Harness,
 } from '../fakes.js'
 
-// The node environment does not apply the `source` export condition, so the
-// passkey package is loaded from its source here.
+// vitest.config.ts gives the node environment the `source` condition too; this
+// mock keeps the test on the passkey source even if that config changes.
 vi.mock('@space-uy/wdk-web-passkey', () =>
   import('../../../../wdk-web-passkey/src/index.js')
 )

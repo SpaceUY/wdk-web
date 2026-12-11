@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 314" width="900" height="314" role="img" aria-labelledby="options-title">
+  <title id="options-title">Five designs compared: only WDK on the web with a passkey-unlocked seed keeps one model for web and app</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#14a373"/>
+    </marker>
+    <style>
+      text { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    </style>
+  </defs>
+  <!-- Transparent background on purpose: reads on GitHub's light and dark themes alike. -->
+  <text x="450" y="30" text-anchor="middle" fill="#8b95a5" font-size="13" font-weight="normal" letter-spacing="2">FIVE DESIGNS COMPARED</text>
+  <text x="46" y="81" text-anchor="middle" fill="#8b95a5" font-size="15" font-weight="bold">1</text>
+  <text x="74" y="81" text-anchor="start" fill="#7d8a9c" font-size="14" font-weight="normal">Keep a hosted wallet on the web</text>
+  <text x="440" y="81" text-anchor="start" fill="#8b95a5" font-size="12" font-weight="normal">two wallet stacks; keeps the vendor</text>
+  <text x="860" y="81" text-anchor="end" fill="#e5534b" font-size="12" font-weight="bold" letter-spacing="1">REJECTED</text>
+  <text x="46" y="131" text-anchor="middle" fill="#8b95a5" font-size="15" font-weight="bold">2</text>
+  <text x="74" y="131" text-anchor="start" fill="#7d8a9c" font-size="14" font-weight="normal">Web asks the phone app to approve</text>
+  <text x="440" y="131" text-anchor="start" fill="#8b95a5" font-size="12" font-weight="normal">most web users have no app</text>
+  <text x="860" y="131" text-anchor="end" fill="#d4a72c" font-size="12" font-weight="bold" letter-spacing="1">FALLBACK</text>
+  <text x="46" y="181" text-anchor="middle" fill="#8b95a5" font-size="15" font-weight="bold">3</text>
+  <text x="74" y="181" text-anchor="start" fill="#7d8a9c" font-size="14" font-weight="normal">Backend signs (EIP-7702 delegation)</text>
+  <text x="440" y="181" text-anchor="start" fill="#8b95a5" font-size="12" font-weight="normal">one key can move every user&#x27;s funds</text>
+  <text x="860" y="181" text-anchor="end" fill="#e5534b" font-size="12" font-weight="bold" letter-spacing="1">REJECTED</text>
+  <text x="46" y="231" text-anchor="middle" fill="#8b95a5" font-size="15" font-weight="bold">4</text>
+  <text x="74" y="231" text-anchor="start" fill="#7d8a9c" font-size="14" font-weight="normal">Passkey owns the Safe directly</text>
+  <text x="440" y="231" text-anchor="start" fill="#8b95a5" font-size="12" font-weight="normal">no WDK on web, no seed to export</text>
+  <text x="860" y="231" text-anchor="end" fill="#e5534b" font-size="12" font-weight="bold" letter-spacing="1">REJECTED</text>
+  <rect x="20" y="254" width="860" height="44" rx="6" fill="#14a37326" stroke="#14a373" stroke-width="1.2"/>
+  <text x="46" y="281" text-anchor="middle" fill="#14a373" font-size="15" font-weight="bold">5</text>
+  <text x="74" y="281" text-anchor="start" fill="#14a373" font-size="14" font-weight="bold">WDK on web, seed unlocked by a passkey</text>
+  <text x="440" y="281" text-anchor="start" fill="#8b95a5" font-size="12" font-weight="normal">one model for web and app</text>
+  <text x="860" y="281" text-anchor="end" fill="#14a373" font-size="12" font-weight="bold" letter-spacing="1">CHOSEN</text>
+
+</svg>

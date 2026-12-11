@@ -1,8 +1,19 @@
 # @space-uy/wdk-web-passkey
 
-Passkey + PRF, the encrypted seed format and a local store for the encrypted seed. No runtime dependencies. It runs in the signer page; your site never imports it. See the [root README](../../README.md) for the format and the vector.
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-web-passkey?color=14a373)](https://www.npmjs.com/package/@space-uy/wdk-web-passkey)
+[![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-web-passkey/LICENSE)
+[![runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-14a373)](https://www.npmjs.com/package/@space-uy/wdk-web-passkey?activeTab=dependencies)
+[![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
-Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-passkey`), or use it from this workspace (`"@space-uy/wdk-web-passkey": "workspace:*"`) or from the tarballs of a GitHub release.
+**The passkey half of [wdk-web](https://github.com/SpaceUY/wdk-web).** Passkey + PRF, the AES-256-GCM encrypted seed format and a local store for the encrypted seed, on Web Crypto and WebAuthn only. It runs in the signer page; your site never imports it. The root README explains [how the seed is kept](https://github.com/SpaceUY/wdk-web#how-the-seed-is-kept) and has the [known-answer test vector](https://github.com/SpaceUY/wdk-web#encrypted-seed-format).
+
+## Install
+
+```sh
+pnpm add @space-uy/wdk-web-passkey
+```
+
+Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-passkey": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 ## Seed format
 

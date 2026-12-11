@@ -1,10 +1,20 @@
 # @space-uy/wdk-backup-http
 
-A seed source for the signer that keeps encrypted seeds on your backend, over HTTP. The backend only ever sees the encrypted seed (`v1.<iv>.<ciphertext+tag>`), which is useless without the user's passkey. Depends on `@space-uy/wdk-web-core` for types only.
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-backup-http?color=14a373)](https://www.npmjs.com/package/@space-uy/wdk-backup-http)
+[![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-backup-http/LICENSE)
+[![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
-Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-backup-http`), or use it from this workspace (`"@space-uy/wdk-backup-http": "workspace:*"`) or from the tarballs of a GitHub release.
+**The backup half of [wdk-web](https://github.com/SpaceUY/wdk-web).** A seed source for the signer that keeps encrypted seeds on your backend, over HTTP, so the same wallet opens on any device where the user's passkey syncs. The backend only ever sees the encrypted seed (`v1.<iv>.<ciphertext+tag>`), which is useless without the user's passkey, so keeping it does not make you custodial. Depends on `@space-uy/wdk-web-core` for types only.
 
-`@space-uy/wdk-web-core` is a peer dependency: install it next to this package.
+## Install
+
+`@space-uy/wdk-web-core` is a peer dependency: install it next to this package, in the signer page.
+
+```sh
+pnpm add @space-uy/wdk-backup-http @space-uy/wdk-web-core @space-uy/wdk-web-passkey
+```
+
+`@space-uy/wdk-web-passkey` is there for `createIndexedDbSeedStore`, the device cache in the example below. Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-backup-http": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 ## Use
 

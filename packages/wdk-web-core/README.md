@@ -1,10 +1,26 @@
 # @space-uy/wdk-web-core
 
-The host SDK, the host ↔ signer protocol, the signer runtime and the build helpers of wdk-web. See the [root README](../../README.md) for the big picture.
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-web-core?color=14a373)](https://www.npmjs.com/package/@space-uy/wdk-web-core)
+[![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-web-core/LICENSE)
+[![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
-Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use it from this workspace (`"@space-uy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
+**Self-custody wallets for websites, built on Tether's WDK.** This package is the host SDK your site imports, the host ↔ signer protocol, the signer runtime and the build helpers of [wdk-web](https://github.com/SpaceUY/wdk-web). The root README has the big picture: [architecture, seed format and security model](https://github.com/SpaceUY/wdk-web#readme).
 
-`@space-uy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
+## Install
+
+Your site needs only the host SDK:
+
+```sh
+pnpm add @space-uy/wdk-web-core
+```
+
+A signer page also installs the passkey package, an optional peer dependency (a site that only uses the host SDK does not need it):
+
+```sh
+pnpm add @space-uy/wdk-web-core @space-uy/wdk-web-passkey
+```
+
+Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 | Entry | For | Imports |
 |---|---|---|
@@ -80,7 +96,7 @@ It adds a `<dialog>` with the signer's iframe to `document.body`, so call it in 
 | `sendTransfer({ token, to, amount, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. Encodes one ERC-20 `transfer(to, amount)` call and calls `execute`. `amount` is a `bigint`. |
 | `destroy()` | Nothing. |
 
-`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@space-uy/wdk-backup-http`](../wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
+`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@space-uy/wdk-backup-http`](https://github.com/SpaceUY/wdk-web/tree/main/packages/wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
 
 `expectedAddress` makes the signer refuse to act if the user picks another wallet's passkey.
 

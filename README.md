@@ -49,7 +49,7 @@ It is split into a **signer**, a page you host on its own origin, and an **SDK**
   <img src="docs/assets/problem.svg" alt="Why self-custody on the web is hard: no browser WDK, app-only approval, a seed in a page, hosted keys" width="900" />
 </p>
 
-A company that wants its users to own their funds has no standard way to give them a wallet on the web. WDK runs in Node and React Native, so a web app has no supported path. Asking web users to install the app to approve each action loses most of them. A seed phrase sitting in a web page is unsafe, and a hosted key service puts a vendor back between the user and their funds.
+A company that wants its users to own their funds has no standard way to give them a wallet on the web. WDK runs in Node and React Native, so a web app has no supported path. Asking web users to install the app to approve each action loses most of them. A seed phrase sitting in a web page is unsafe, and a key service from another provider puts that provider back between the user and their funds.
 
 > A good answer lets a web user get a wallet without the app, makes sure only that user can ever move the funds, and does not lose the wallet when the user loses a phone.
 
@@ -63,7 +63,7 @@ We compared five designs and picked the only one that keeps WDK on web and mobil
 
 | Option | Why not, or why |
 |---|---|
-| 1. Keep a hosted wallet on the web | Two wallet stacks, and the vendor stays in the loop. |
+| 1. Keep another wallet provider on the web | Two wallet stacks, and the provider stays in the loop. |
 | 2. Web asks the phone app to approve | No seed on the web, but most web users have no app and every action waits for the phone. Kept as a fallback for browsers that cannot sign; the integrator builds it, this repository does not implement it. |
 | 3. Backend signs through an EIP-7702 delegation | One executor key that can move everyone's funds, a custom delegation contract to audit, a KMS or HSM, and rotating the key needs every user's signature. |
 | 4. The passkey owns the Safe directly | The safest on the web, but the web would not run WDK, gas is higher without a passkey precompile, and the user has no seed to take elsewhere. |

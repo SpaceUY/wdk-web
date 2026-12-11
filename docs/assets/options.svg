@@ -14,8 +14,8 @@
   <!-- Transparent background on purpose: reads on GitHub's light and dark themes alike. -->
   <text x="450" y="30" text-anchor="middle" fill="#727d8d" font-size="13" font-weight="normal" letter-spacing="2">FIVE DESIGNS COMPARED</text>
   <text x="46" y="81" text-anchor="middle" fill="#727d8d" font-size="15" font-weight="bold">1</text>
-  <text x="74" y="81" text-anchor="start" fill="#6b7585" font-size="14" font-weight="normal">Keep a hosted wallet on the web</text>
-  <text x="440" y="81" text-anchor="start" fill="#727d8d" font-size="12" font-weight="normal">two wallet stacks; keeps the vendor</text>
+  <text x="74" y="81" text-anchor="start" fill="#6b7585" font-size="14" font-weight="normal">Keep another wallet provider on the web</text>
+  <text x="440" y="81" text-anchor="start" fill="#727d8d" font-size="12" font-weight="normal">two stacks; the provider stays</text>
   <text x="860" y="81" text-anchor="end" fill="#e5534b" font-size="12" font-weight="bold" letter-spacing="1">REJECTED</text>
   <text x="46" y="131" text-anchor="middle" fill="#727d8d" font-size="15" font-weight="bold">2</text>
   <text x="74" y="131" text-anchor="start" fill="#6b7585" font-size="14" font-weight="normal">Web asks the phone app to approve</text>

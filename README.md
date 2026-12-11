@@ -210,7 +210,7 @@ The signer decodes every call it is asked to execute (ERC-20 transfer and approv
 
 ### Security headers
 
-The build adds a strict Content-Security-Policy to the page (`default-src 'none'`, only the signer's own scripts, `connect-src` limited to the RPC, bundler, paymaster and backup URL you configured) and writes `dist/_headers` (Netlify / Cloudflare Pages format) with the full set:
+The build adds a strict Content-Security-Policy to the page (`default-src 'none'`, only the signer's own scripts, `connect-src` limited to the signer's own origin and the RPC, bundler, paymaster and backup URL you configured) and writes `dist/_headers` (Netlify / Cloudflare Pages format) with the full set:
 
 - `Content-Security-Policy` including `frame-ancestors <VITE_HOST_ORIGIN>`: only your site can embed the signer. This part only works as an HTTP header, so **your host must send it**. On another host (nginx, S3 + CloudFront, …), copy the headers from `_headers`.
 - `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, a restrictive `Permissions-Policy`.
@@ -326,7 +326,7 @@ The example's settings are build-time (`VITE_*`, from the environment or an `.en
 | `VITE_WDK_BACKUP_URL` | Present: seeds come from your backend and are cached on the device (`cached(fromBackend(provider), createIndexedDbSeedStore())`). Absent: the host sends the encrypted seed with every request (`fromRequest()`). |
 | `VITE_WDK_ASSET_ADDRESS`, `VITE_WDK_ASSET_SYMBOL`, `VITE_WDK_ASSET_DECIMALS` | The one token the example rules let the wallet transfer (symbol default `TOKEN`, decimals default `6`). Without an address no rule exists, so every write is refused. |
 
-Dev server only: `VITE_SIGNER_ORIGIN` (its public https origin when tunneled, e.g. through ngrok) and `APPLE_APP_IDS` (a comma-separated `<TeamID>.<bundle id>` list served as `/.well-known/apple-app-site-association`).
+Dev server only: `VITE_SIGNER_ORIGIN` (its public https origin when tunneled, e.g. through ngrok). `APPLE_APP_IDS` (a comma-separated `<TeamID>.<bundle id>` list) applies to every command: the dev server serves it and the build writes it, as `/.well-known/apple-app-site-association`.
 
 ## The signer's domain is permanent
 

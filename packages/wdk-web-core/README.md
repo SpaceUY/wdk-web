@@ -90,7 +90,7 @@ It adds a `<dialog>` with the signer's iframe to `document.body`, so call it in 
 |---|---|
 | `ready` | `ReadyInfo`: `supported`, `reason?`, `chainId`, `canExecute` (false in no-network mode). Rejects with `closed` after `destroy()`. |
 | `createWallet({ label, getChallenge, getAccessToken?, locale? })` | `CreatedWallet`. Opens the signer as a popup: call it from a user gesture. `getAccessToken` is called once the popup is ready; the signer hands the token to the seed source's `save`, which a backup source sends to your backend. |
-| `execute({ calls, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. `calls` are `{ to, value, data }` with `value` a decimal string. |
+| `execute({ calls, expectedAddress, encryptedSeed?, getAccessToken?, attestation?, locale? })` | `ExecuteResult`. `calls` are `{ to, value, data }` with `value` a decimal string. `attestation` is an optional string (three base64url parts, at most 8192 characters) handed unverified to the confirmation view (`present`); a presenter that relies on it checks it. |
 | `signMessage({ message, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `SignedMessage` (`signature` is an EIP-191 signature by the owner key). |
 | `revealRecoveryPhrase({ expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `void`. |
 | `sendTransfer({ token, to, amount, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. Encodes one ERC-20 `transfer(to, amount)` call and calls `execute`. `amount` is a `bigint`. |
@@ -114,7 +114,7 @@ One request at a time: a new request rejects the pending one with `rejected` wit
 | `rejected` | The user cancelled, or the dialog closed or a newer request replaced this one before the request was posted (for `execute`) or at any point (for signing and reveal). |
 | `denied` | The signer's rules refused the request. |
 | `wrong-wallet` | The passkey or the encrypted seed belongs to another wallet than `expectedAddress`. |
-| `seed-unavailable` | The signer could not load the encrypted seed. |
+| `seed-unavailable` | The request carried no encrypted seed and the signer's seed source needs one (`fromRequest()`). Errors from a backup seed source, a 404 included, arrive as `failed`. |
 | `invalid-request` | The input is malformed, or the signer refused it. |
 | `popup-blocked` | `createWallet` was not called from a user gesture. |
 | `closed` | The popup closed, or the client was destroyed. |
@@ -161,7 +161,7 @@ startSignerRuntime({
 
 | Export | What it does |
 |---|---|
-| `startSignerRuntime(deps)` | Listens for host messages (exact origin only) and runs create, execute, sign and reveal. Throws on invalid `deps`. |
+| `startSignerRuntime(deps)` | Listens for host messages (exact origin only) and runs create, execute, sign and reveal. Throws when `network` is `null` without a valid `chainId`, or when `chainId` differs from `network.chainId`. An invalid `hostOrigin` throws nothing: the signer then accepts and sends no message. |
 | `SignerPolicies` | `{ rules, decoders? }`. `rules` are `@tetherto/wdk-policies` rules (type `WdkPolicy`). |
 | `decodeCall`, `DEFAULT_DECODERS`, `erc20TransferDecoder`, `erc20ApproveDecoder`, `erc4626DepositDecoder`, `erc4626RedeemDecoder`, `erc7540RequestRedeemDecoder` | Decode calls so rules and the confirmation screen can read them. Undecodable calls are refused. |
 | `checkCalls(calls, decoders)` | Decodes a batch; refuses it whole when one call cannot be decoded. |
@@ -196,4 +196,4 @@ export default {
 | `securityHeaders({ hostOrigin, endpoints })` | All headers as an object. |
 | `headersFile({ hostOrigin, endpoints }, { appleAppSiteAssociation })` | The `_headers` file (Netlify / Cloudflare Pages). |
 
-`endpoints` must list every URL the signer calls (RPC, bundler, paymaster, backup): the policy's `connect-src` allows nothing else.
+`endpoints` must list every URL the signer calls (RPC, bundler, paymaster, backup): the policy's `connect-src` allows nothing else besides the signer's own origin.

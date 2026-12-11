@@ -5,36 +5,36 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
     </marker>
     <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#14a373"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#0d8f63"/>
     </marker>
     <style>
       text { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
     </style>
   </defs>
   <!-- Transparent background on purpose: reads on GitHub's light and dark themes alike. -->
-  <rect x="20" y="40" width="420" height="200" rx="12" fill="#14a37326" stroke="#14a373" stroke-width="1.6"/>
-  <text x="230" y="30" text-anchor="middle" fill="#14a373" font-size="12" font-weight="bold" letter-spacing="1">NEVER LEAVES THE SIGNER</text>
-  <text x="48" y="78" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">■  the seed phrase</text>
-  <text x="48" y="110" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">■  the passkey PRF bytes (zeroed after use)</text>
-  <text x="48" y="142" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">■  the AES key</text>
-  <text x="48" y="174" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">■  the decrypted owner key</text>
-  <text x="48" y="206" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">■  a revealed phrase (wiped after 3 min)</text>
+  <rect x="20" y="40" width="420" height="200" rx="12" fill="#0d8f6326" stroke="#0d8f63" stroke-width="1.6"/>
+  <text x="230" y="30" text-anchor="middle" fill="#0d8f63" font-size="12" font-weight="bold" letter-spacing="1">NEVER LEAVES THE SIGNER</text>
+  <text x="48" y="78" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">■  the seed phrase</text>
+  <text x="48" y="110" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">■  the passkey PRF bytes (zeroed after use)</text>
+  <text x="48" y="142" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">■  the AES key</text>
+  <text x="48" y="174" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">■  the decrypted owner key</text>
+  <text x="48" y="206" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">■  a revealed phrase (wiped after 3 min)</text>
   <rect x="460" y="40" width="420" height="200" rx="8" fill="none" stroke="#64748b" stroke-width="1.2" stroke-dasharray="6 5"/>
-  <text x="670" y="30" text-anchor="middle" fill="#8b95a5" font-size="12" font-weight="bold" letter-spacing="1">WHAT YOUR SITE AND BACKEND SEE</text>
-  <text x="488" y="78" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">□  the encrypted seed v1.&lt;iv&gt;.&lt;ct+tag&gt;</text>
-  <text x="488" y="110" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">□  the Safe and owner addresses</text>
-  <text x="488" y="142" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">□  EIP-191 signatures</text>
-  <text x="488" y="174" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">□  UserOperation and transaction hashes</text>
-  <text x="488" y="206" text-anchor="start" fill="#7d8a9c" font-size="12" font-weight="normal">□  error codes, never secrets</text>
-  <text x="110" y="280" text-anchor="middle" fill="#14a373" font-size="13" font-weight="bold">exact origin</text>
-  <text x="110" y="300" text-anchor="middle" fill="#8b95a5" font-size="11" font-weight="normal">check</text>
-  <text x="280" y="280" text-anchor="middle" fill="#14a373" font-size="13" font-weight="bold">strict CSP</text>
-  <text x="280" y="300" text-anchor="middle" fill="#8b95a5" font-size="11" font-weight="normal">no inline scripts</text>
-  <text x="450" y="280" text-anchor="middle" fill="#14a373" font-size="13" font-weight="bold">frame-ancestors</text>
-  <text x="450" y="300" text-anchor="middle" fill="#8b95a5" font-size="11" font-weight="normal">only your site</text>
-  <text x="620" y="280" text-anchor="middle" fill="#14a373" font-size="13" font-weight="bold">passkey bound</text>
-  <text x="620" y="300" text-anchor="middle" fill="#8b95a5" font-size="11" font-weight="normal">to one domain</text>
-  <text x="790" y="280" text-anchor="middle" fill="#14a373" font-size="13" font-weight="bold">rules refuse</text>
-  <text x="790" y="300" text-anchor="middle" fill="#8b95a5" font-size="11" font-weight="normal">by default</text>
+  <text x="670" y="30" text-anchor="middle" fill="#727d8d" font-size="12" font-weight="bold" letter-spacing="1">WHAT YOUR SITE AND BACKEND SEE</text>
+  <text x="488" y="78" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">□  the encrypted seed v1.&lt;iv&gt;.&lt;ct+tag&gt;</text>
+  <text x="488" y="110" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">□  the Safe and owner addresses</text>
+  <text x="488" y="142" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">□  EIP-191 signatures</text>
+  <text x="488" y="174" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">□  UserOperation and transaction hashes</text>
+  <text x="488" y="206" text-anchor="start" fill="#6b7585" font-size="12" font-weight="normal">□  error codes, never secrets</text>
+  <text x="110" y="280" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold">exact origin</text>
+  <text x="110" y="300" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">check</text>
+  <text x="280" y="280" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold">strict CSP</text>
+  <text x="280" y="300" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">no inline scripts</text>
+  <text x="450" y="280" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold">frame-ancestors</text>
+  <text x="450" y="300" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">only your site</text>
+  <text x="620" y="280" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold">passkey bound</text>
+  <text x="620" y="300" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">to one domain</text>
+  <text x="790" y="280" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold">rules refuse</text>
+  <text x="790" y="300" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">by default</text>
 
 </svg>

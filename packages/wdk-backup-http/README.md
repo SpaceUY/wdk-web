@@ -1,6 +1,6 @@
 # @space-uy/wdk-backup-http
 
-[![npm](https://img.shields.io/npm/v/@space-uy/wdk-backup-http?color=14a373)](https://www.npmjs.com/package/@space-uy/wdk-backup-http)
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-backup-http?color=0d8f63)](https://www.npmjs.com/package/@space-uy/wdk-backup-http)
 [![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-backup-http/LICENSE)
 [![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 

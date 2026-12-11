@@ -5,28 +5,28 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
     </marker>
     <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#14a373"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#0d8f63"/>
     </marker>
     <style>
       text { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
     </style>
   </defs>
   <!-- Transparent background on purpose: reads on GitHub's light and dark themes alike. -->
-  <text x="450" y="34" text-anchor="middle" fill="#8b95a5" font-size="13" font-weight="normal" letter-spacing="2">WHY SELF-CUSTODY ON THE WEB IS THE HARD PART</text>
+  <text x="450" y="34" text-anchor="middle" fill="#727d8d" font-size="13" font-weight="normal" letter-spacing="2">WHY SELF-CUSTODY ON THE WEB IS THE HARD PART</text>
   <line x1="225" y1="70" x2="225" y2="180" stroke="#64748b" stroke-width="1.4"/>
   <line x1="450" y1="70" x2="450" y2="180" stroke="#64748b" stroke-width="1.4"/>
   <line x1="675" y1="70" x2="675" y2="180" stroke="#64748b" stroke-width="1.4"/>
-  <text x="112.5" y="108" text-anchor="middle" fill="#14a373" font-size="15" font-weight="bold">NO BROWSER WDK</text>
-  <text x="112.5" y="142" text-anchor="middle" fill="#7d8a9c" font-size="12" font-weight="normal">WDK runs in Node</text>
-  <text x="112.5" y="162" text-anchor="middle" fill="#8b95a5" font-size="12" font-weight="normal">and React Native only</text>
-  <text x="337.5" y="108" text-anchor="middle" fill="#14a373" font-size="15" font-weight="bold">APP-ONLY</text>
-  <text x="337.5" y="142" text-anchor="middle" fill="#7d8a9c" font-size="12" font-weight="normal">&quot;install the app to approve&quot;</text>
-  <text x="337.5" y="162" text-anchor="middle" fill="#8b95a5" font-size="12" font-weight="normal">loses most web users</text>
-  <text x="562.5" y="108" text-anchor="middle" fill="#14a373" font-size="15" font-weight="bold">SEED IN A PAGE</text>
-  <text x="562.5" y="142" text-anchor="middle" fill="#7d8a9c" font-size="12" font-weight="normal">a plain seed in a web page</text>
-  <text x="562.5" y="162" text-anchor="middle" fill="#8b95a5" font-size="12" font-weight="normal">is one injected script away</text>
-  <text x="787.5" y="108" text-anchor="middle" fill="#14a373" font-size="15" font-weight="bold">HOSTED KEYS</text>
-  <text x="787.5" y="142" text-anchor="middle" fill="#7d8a9c" font-size="12" font-weight="normal">a key service keeps</text>
-  <text x="787.5" y="162" text-anchor="middle" fill="#8b95a5" font-size="12" font-weight="normal">a vendor in the loop</text>
+  <text x="112.5" y="108" text-anchor="middle" fill="#0d8f63" font-size="15" font-weight="bold">NO BROWSER WDK</text>
+  <text x="112.5" y="142" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">WDK runs in Node</text>
+  <text x="112.5" y="162" text-anchor="middle" fill="#727d8d" font-size="12" font-weight="normal">and React Native only</text>
+  <text x="337.5" y="108" text-anchor="middle" fill="#0d8f63" font-size="15" font-weight="bold">APP-ONLY</text>
+  <text x="337.5" y="142" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">&quot;install the app to approve&quot;</text>
+  <text x="337.5" y="162" text-anchor="middle" fill="#727d8d" font-size="12" font-weight="normal">loses most web users</text>
+  <text x="562.5" y="108" text-anchor="middle" fill="#0d8f63" font-size="15" font-weight="bold">SEED IN A PAGE</text>
+  <text x="562.5" y="142" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">a plain seed in a web page</text>
+  <text x="562.5" y="162" text-anchor="middle" fill="#727d8d" font-size="12" font-weight="normal">is one injected script away</text>
+  <text x="787.5" y="108" text-anchor="middle" fill="#0d8f63" font-size="15" font-weight="bold">HOSTED KEYS</text>
+  <text x="787.5" y="142" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">a key service keeps</text>
+  <text x="787.5" y="162" text-anchor="middle" fill="#727d8d" font-size="12" font-weight="normal">a vendor in the loop</text>
 
 </svg>

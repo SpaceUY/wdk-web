@@ -1,6 +1,6 @@
 # @space-uy/wdk-web-core
 
-[![npm](https://img.shields.io/npm/v/@space-uy/wdk-web-core?color=14a373)](https://www.npmjs.com/package/@space-uy/wdk-web-core)
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-web-core?color=0d8f63)](https://www.npmjs.com/package/@space-uy/wdk-web-core)
 [![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-web-core/LICENSE)
 [![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
@@ -28,7 +28,7 @@ Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"
 | `@space-uy/wdk-web-core/signer` | The signer page: `startSignerRuntime`, the wallet layer, decoders, the DOM screens | `@space-uy/wdk-web-passkey` and WDK |
 | `@space-uy/wdk-web-core/build` | The signer's build (Node): security headers and the Vite plugin | `vite` (optional peer dependency) |
 
-Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Outside the workspace, build the packages first (`pnpm --filter @space-uy/wdk-web-core build`).
+Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Installed from npm, the package ships its built `dist/`, so there is nothing to build.
 
 ## Host SDK
 

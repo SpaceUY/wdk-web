@@ -23,9 +23,9 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@space-uy/wdk-web-core"><img alt="npm @space-uy/wdk-web-core" src="https://img.shields.io/npm/v/@space-uy/wdk-web-core?label=wdk-web-core&color=14a373"></a>
-  <a href="https://www.npmjs.com/package/@space-uy/wdk-web-passkey"><img alt="npm @space-uy/wdk-web-passkey" src="https://img.shields.io/npm/v/@space-uy/wdk-web-passkey?label=wdk-web-passkey&color=14a373"></a>
-  <a href="https://www.npmjs.com/package/@space-uy/wdk-backup-http"><img alt="npm @space-uy/wdk-backup-http" src="https://img.shields.io/npm/v/@space-uy/wdk-backup-http?label=wdk-backup-http&color=14a373"></a>
+  <a href="https://www.npmjs.com/package/@space-uy/wdk-web-core"><img alt="npm @space-uy/wdk-web-core" src="https://img.shields.io/npm/v/@space-uy/wdk-web-core?label=wdk-web-core&color=0d8f63"></a>
+  <a href="https://www.npmjs.com/package/@space-uy/wdk-web-passkey"><img alt="npm @space-uy/wdk-web-passkey" src="https://img.shields.io/npm/v/@space-uy/wdk-web-passkey?label=wdk-web-passkey&color=0d8f63"></a>
+  <a href="https://www.npmjs.com/package/@space-uy/wdk-backup-http"><img alt="npm @space-uy/wdk-backup-http" src="https://img.shields.io/npm/v/@space-uy/wdk-backup-http?label=wdk-backup-http&color=0d8f63"></a>
   <a href="LICENSE"><img alt="License Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-64748b"></a>
 </p>
 
@@ -41,7 +41,7 @@ It is split into a **signer**, a page you host on its own origin, and an **SDK**
 
 **Built with:** `@tetherto/wdk` · `@tetherto/wdk-wallet-evm-erc-4337` · `@tetherto/wdk-policies` · WebAuthn PRF · Web Crypto · Vite
 
-> **Status: proof of concept, not audited.** It works end to end on Sepolia with an ERC-4337 Safe: create a wallet, sign a message, send a token and reveal the recovery phrase. See [Before production](#before-production).
+> **Status: proof of concept, not audited.** In manual testing on Sepolia with an ERC-4337 Safe it creates a wallet, signs a message, sends a token and reveals the recovery phrase; the e2e suite runs the same flows against a mocked network. See [Before production](#before-production).
 
 ## The problem
 
@@ -233,7 +233,7 @@ That's why the security headers matter: the real defense is that no script but t
 ## Project numbers
 
 <p align="center">
-  <img src="docs/assets/metrics.svg" alt="Project numbers: 1,206 unit tests, 21 e2e tests, 6.7 kB host bundle, 0 runtime dependencies in wdk-web-passkey, 0 known vulnerabilities" width="900" />
+  <img src="docs/assets/metrics.svg" alt="Project numbers: 1,206 unit tests, 21 e2e tests, 6.7 kB host bundle, 0 runtime dependencies in wdk-web-passkey, 0 known vulnerabilities in the workspace" width="900" />
 </p>
 
 | | How to reproduce |
@@ -241,7 +241,7 @@ That's why the security headers matter: the real defense is that no script but t
 | **1,206 unit tests** (core 1,000 · passkey 123 · backup-http 54 · signer example 29) | `pnpm test` |
 | **21 end-to-end tests** in Chromium with a virtual passkey, against the built signer with its production headers: create, sign, execute, reveal, cancel and the CSP | `pnpm e2e` |
 | **6.7 kB** gzip for the whole host example's JavaScript, SDK included, because the host entry never imports WDK (`packages/wdk-web-core/tests/client/no-imports.test.ts` enforces it). The signer bundles WDK and ethers: 303 kB gzip. | `pnpm build`, then `gzip -9c` on `apps/*/dist/assets/*.js` |
-| **0 known vulnerabilities** | `pnpm audit` |
+| **0 known vulnerabilities** in this workspace. The overrides do not travel with the packages: an app that installs `@space-uy/wdk-web-core` still gets `ws` 8.21.0 through ethers, which its own audit flags (GHSA-37g9-w4hg-h9qr). It is Node-only and never reaches the signer's browser bundle; the app can add the same override. | `pnpm audit` |
 
 ## Quick start
 
@@ -277,7 +277,7 @@ From a fresh clone:
 7. `pnpm e2e` (needs Playwright's Chromium: `pnpm --filter e2e exec playwright install chromium`)
 8. `pnpm audit`
 
-Every step passes. The e2e suite builds the signer with the production headers and mocks the RPC, bundler and paymaster inside the browser, so it needs no network or funds.
+Every step passes. Stop the Quick start dev servers first: the e2e suite starts its own on the same ports, unless you set `SIGNER_PORT` and `HOST_PORT`. On a machine without Chromium's system libraries, install it with `playwright install --with-deps chromium`. The e2e suite builds the signer with the production headers and mocks the RPC, bundler and paymaster inside the browser, so it needs no network or funds.
 
 ## The SDK, in short
 

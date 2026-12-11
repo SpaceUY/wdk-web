@@ -5,7 +5,7 @@
       <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
     </marker>
     <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#14a373"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#0d8f63"/>
     </marker>
     <style>
       text { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
@@ -16,20 +16,20 @@
   <line x1="360" y1="40" x2="360" y2="150" stroke="#64748b" stroke-width="1.4"/>
   <line x1="540" y1="40" x2="540" y2="150" stroke="#64748b" stroke-width="1.4"/>
   <line x1="720" y1="40" x2="720" y2="150" stroke="#64748b" stroke-width="1.4"/>
-  <text x="90" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">1,206</text>
-  <text x="90" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">unit tests</text>
-  <text x="90" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">Vitest</text>
-  <text x="270" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">21</text>
-  <text x="270" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">e2e tests</text>
-  <text x="270" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">Playwright, built signer</text>
-  <text x="450" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">6.7 kB</text>
-  <text x="450" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">host bundle</text>
-  <text x="450" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">gzip, no WDK</text>
-  <text x="630" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">0</text>
-  <text x="630" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">runtime deps</text>
-  <text x="630" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">wdk-web-passkey</text>
-  <text x="810" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">0</text>
-  <text x="810" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">known vulns</text>
-  <text x="810" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">pnpm audit</text>
+  <text x="90" y="88" text-anchor="middle" fill="#0d8f63" font-size="30" font-weight="bold">1,206</text>
+  <text x="90" y="116" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="normal">unit tests</text>
+  <text x="90" y="136" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">Vitest</text>
+  <text x="270" y="88" text-anchor="middle" fill="#0d8f63" font-size="30" font-weight="bold">21</text>
+  <text x="270" y="116" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="normal">e2e tests</text>
+  <text x="270" y="136" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">Playwright, built signer</text>
+  <text x="450" y="88" text-anchor="middle" fill="#0d8f63" font-size="30" font-weight="bold">6.7 kB</text>
+  <text x="450" y="116" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="normal">host bundle</text>
+  <text x="450" y="136" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">gzip, no WDK</text>
+  <text x="630" y="88" text-anchor="middle" fill="#0d8f63" font-size="30" font-weight="bold">0</text>
+  <text x="630" y="116" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="normal">runtime deps</text>
+  <text x="630" y="136" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">wdk-web-passkey</text>
+  <text x="810" y="88" text-anchor="middle" fill="#0d8f63" font-size="30" font-weight="bold">0</text>
+  <text x="810" y="116" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="normal">known vulns</text>
+  <text x="810" y="136" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">pnpm audit, workspace</text>
 
 </svg>

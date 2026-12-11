@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 508" width="900" height="508" role="img" aria-labelledby="request-flow-title">
+  <title id="request-flow-title">Request flow for sending an asset: the signer decodes the calls, shows its own confirmation, unlocks the seed with the passkey, applies your rules, signs and sends the UserOperation</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowAccent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0d8f63"/>
+    </marker>
+    <style>
+      text { font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace; }
+    </style>
+  </defs>
+  <!-- Transparent background on purpose: reads on GitHub's light and dark themes alike. -->
+  <text x="90" y="30" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="bold" letter-spacing="1">YOUR SITE</text>
+  <text x="400" y="30" text-anchor="middle" fill="#0d8f63" font-size="13" font-weight="bold" letter-spacing="1">SIGNER</text>
+  <text x="640" y="30" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="bold" letter-spacing="1">PASSKEY</text>
+  <text x="830" y="30" text-anchor="middle" fill="#6b7585" font-size="13" font-weight="bold" letter-spacing="1">BUNDLER</text>
+  <line x1="96" y1="70" x2="394" y2="70" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="245.0" y="62" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">execute({ calls, … })</text>
+  <text x="245.0" y="88" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">origin check, then shape check</text>
+  <rect x="240" y="106" width="320" height="48" rx="6" fill="#0d8f6326" stroke="#0d8f63" stroke-width="1.2"/>
+  <text x="400" y="126" text-anchor="middle" fill="#0d8f63" font-size="12" font-weight="bold">decode every call</text>
+  <text x="400" y="144" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">unknown call or no rules → refused</text>
+  <rect x="240" y="170" width="320" height="48" rx="6" fill="#0d8f6326" stroke="#0d8f63" stroke-width="1.2"/>
+  <text x="400" y="190" text-anchor="middle" fill="#0d8f63" font-size="12" font-weight="bold">its own confirmation screen</text>
+  <text x="400" y="208" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">the site cannot change what it shows</text>
+  <line x1="406" y1="254" x2="634" y2="254" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="520.0" y="246" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">get PRF</text>
+  <line x1="634" y1="300" x2="406" y2="300" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="520.0" y="292" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">Face ID → 32 bytes</text>
+  <rect x="240" y="326" width="320" height="48" rx="6" fill="#0d8f6326" stroke="#0d8f63" stroke-width="1.2"/>
+  <text x="400" y="346" text-anchor="middle" fill="#0d8f63" font-size="12" font-weight="bold">decrypt · your rules · WDK signs</text>
+  <text x="400" y="364" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">rules refuse → denied; address must match</text>
+  <line x1="406" y1="410" x2="824" y2="410" stroke="#64748b" stroke-width="1.4" marker-end="url(#arrow)"/>
+  <text x="520.0" y="402" text-anchor="middle" fill="#6b7585" font-size="12" font-weight="normal">UserOperation</text>
+  <text x="520.0" y="428" text-anchor="middle" fill="#727d8d" font-size="11" font-weight="normal">gas sponsored or paid in a token</text>
+  <line x1="394" y1="466" x2="96" y2="466" stroke="#0d8f63" stroke-width="1.4" marker-end="url(#arrowAccent)"/>
+  <text x="245.0" y="458" text-anchor="middle" fill="#0d8f63" font-size="12" font-weight="normal">{ userOpHash, status, txHash }</text>
+  <line x1="90" y1="42" x2="90" y2="492" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="400" y1="42" x2="400" y2="106" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="400" y1="154" x2="400" y2="170" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="400" y1="218" x2="400" y2="326" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="400" y1="374" x2="400" y2="492" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="640" y1="42" x2="640" y2="492" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+  <line x1="830" y1="42" x2="830" y2="492" stroke="#64748b" stroke-width="1" stroke-dasharray="3 5"/>
+
+</svg>

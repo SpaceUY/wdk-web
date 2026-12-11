@@ -1,11 +1,31 @@
 {
   "name": "@space-uy/wdk-web-passkey",
   "version": "0.3.0",
+  "description": "Passkey PRF, the AES-256-GCM encrypted seed format and a local IndexedDB store for WDK web wallets. No runtime dependencies.",
   "publishConfig": {
     "access": "public"
   },
   "type": "module",
   "license": "Apache-2.0",
+  "keywords": [
+    "wdk",
+    "tether",
+    "passkey",
+    "webauthn",
+    "prf",
+    "aes-gcm",
+    "seed",
+    "self-custody"
+  ],
+  "homepage": "https://github.com/SpaceUY/wdk-web/tree/main/packages/wdk-web-passkey#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SpaceUY/wdk-web.git",
+    "directory": "packages/wdk-web-passkey"
+  },
+  "bugs": {
+    "url": "https://github.com/SpaceUY/wdk-web/issues"
+  },
   "sideEffects": false,
   "files": [
     "dist",
@@ -27,7 +47,7 @@
     "prepublishOnly": "pnpm run build"
   },
   "devDependencies": {
-    "fake-indexeddb": "6.2.8",
+    "fake-indexeddb": "6.2.9",
     "jsdom": "31.0.1",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"

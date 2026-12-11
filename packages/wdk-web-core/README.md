@@ -1,10 +1,26 @@
 # @space-uy/wdk-web-core
 
-The host SDK, the host ↔ signer protocol, the signer runtime and the build helpers of wdk-web. See the [root README](../../README.md) for the big picture.
+[![npm](https://img.shields.io/npm/v/@space-uy/wdk-web-core?color=0d8f63)](https://www.npmjs.com/package/@space-uy/wdk-web-core)
+[![license](https://img.shields.io/badge/license-Apache--2.0-64748b)](https://github.com/SpaceUY/wdk-web/blob/main/packages/wdk-web-core/LICENSE)
+[![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
-Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use it from this workspace (`"@space-uy/wdk-web-core": "workspace:*"`) or from the tarballs of a GitHub release.
+**Self-custody wallets for websites, built on Tether's WDK.** This package is the host SDK your site imports, the host ↔ signer protocol, the signer runtime and the build helpers of [wdk-web](https://github.com/SpaceUY/wdk-web). The root README has the big picture: [architecture, seed format and security model](https://github.com/SpaceUY/wdk-web#readme).
 
-`@space-uy/wdk-web-passkey` is an optional peer dependency: a site that only uses the host SDK does not need it, and a signer page installs it next to this package.
+## Install
+
+Your site imports only the host SDK. The package still installs WDK as a dependency, for the signer entry; the host entry never imports it, so WDK does not reach your site's bundle.
+
+```sh
+npm install @space-uy/wdk-web-core
+```
+
+A signer page also installs the passkey package, an optional peer dependency (a site that only uses the host SDK does not need it):
+
+```sh
+npm install @space-uy/wdk-web-core @space-uy/wdk-web-passkey
+```
+
+Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 | Entry | For | Imports |
 |---|---|---|
@@ -12,7 +28,7 @@ Version 0.3.0. Install it from npm (`pnpm add @space-uy/wdk-web-core`), or use i
 | `@space-uy/wdk-web-core/signer` | The signer page: `startSignerRuntime`, the wallet layer, decoders, the DOM screens | `@space-uy/wdk-web-passkey` and WDK |
 | `@space-uy/wdk-web-core/build` | The signer's build (Node): security headers and the Vite plugin | `vite` (optional peer dependency) |
 
-Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Outside the workspace, build the packages first (`pnpm --filter @space-uy/wdk-web-core build`).
+Workspace apps resolve these entries from `src/` through the `source` export condition (add `'source'` to Vite's `resolve.conditions`, as the example apps do). Installed from npm, the package ships its built `dist/`, so there is nothing to build.
 
 ## Host SDK
 
@@ -74,13 +90,13 @@ It adds a `<dialog>` with the signer's iframe to `document.body`, so call it in 
 |---|---|
 | `ready` | `ReadyInfo`: `supported`, `reason?`, `chainId`, `canExecute` (false in no-network mode). Rejects with `closed` after `destroy()`. |
 | `createWallet({ label, getChallenge, getAccessToken?, locale? })` | `CreatedWallet`. Opens the signer as a popup: call it from a user gesture. `getAccessToken` is called once the popup is ready; the signer hands the token to the seed source's `save`, which a backup source sends to your backend. |
-| `execute({ calls, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. `calls` are `{ to, value, data }` with `value` a decimal string. |
+| `execute({ calls, expectedAddress, encryptedSeed?, getAccessToken?, attestation?, locale? })` | `ExecuteResult`. `calls` are `{ to, value, data }` with `value` a decimal string. `attestation` is an optional string (three base64url parts, at most 8192 characters) handed unverified to the confirmation view (`present`); a presenter that relies on it checks it. |
 | `signMessage({ message, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `SignedMessage` (`signature` is an EIP-191 signature by the owner key). |
 | `revealRecoveryPhrase({ expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `void`. |
 | `sendTransfer({ token, to, amount, expectedAddress, encryptedSeed?, getAccessToken?, locale? })` | `ExecuteResult`. Encodes one ERC-20 `transfer(to, amount)` call and calls `execute`. `amount` is a `bigint`. |
 | `destroy()` | Nothing. |
 
-`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@space-uy/wdk-backup-http`](../wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
+`encryptedSeed` or `getAccessToken` says where the signer gets the seed: pass the encrypted seed, or a function returning an access token that a backup seed source (see [`@space-uy/wdk-backup-http`](https://github.com/SpaceUY/wdk-web/tree/main/packages/wdk-backup-http)) sends to your backend. The function is called only when the request is about to be posted. `locale` is `en`, `es` or `pt` (default `en`).
 
 `expectedAddress` makes the signer refuse to act if the user picks another wallet's passkey.
 
@@ -98,7 +114,7 @@ One request at a time: a new request rejects the pending one with `rejected` wit
 | `rejected` | The user cancelled, or the dialog closed or a newer request replaced this one before the request was posted (for `execute`) or at any point (for signing and reveal). |
 | `denied` | The signer's rules refused the request. |
 | `wrong-wallet` | The passkey or the encrypted seed belongs to another wallet than `expectedAddress`. |
-| `seed-unavailable` | The signer could not load the encrypted seed. |
+| `seed-unavailable` | The request carried no encrypted seed and the signer's seed source needs one (`fromRequest()`). Errors from a backup seed source, a 404 included, arrive as `failed`. |
 | `invalid-request` | The input is malformed, or the signer refused it. |
 | `popup-blocked` | `createWallet` was not called from a user gesture. |
 | `closed` | The popup closed, or the client was destroyed. |
@@ -145,7 +161,7 @@ startSignerRuntime({
 
 | Export | What it does |
 |---|---|
-| `startSignerRuntime(deps)` | Listens for host messages (exact origin only) and runs create, execute, sign and reveal. Throws on invalid `deps`. |
+| `startSignerRuntime(deps)` | Listens for host messages (exact origin only) and runs create, execute, sign and reveal. Throws when `network` is `null` without a valid `chainId`, or when `chainId` differs from `network.chainId`. An invalid `hostOrigin` throws nothing: the signer then accepts and sends no message. |
 | `SignerPolicies` | `{ rules, decoders? }`. `rules` are `@tetherto/wdk-policies` rules (type `WdkPolicy`). |
 | `decodeCall`, `DEFAULT_DECODERS`, `erc20TransferDecoder`, `erc20ApproveDecoder`, `erc4626DepositDecoder`, `erc4626RedeemDecoder`, `erc7540RequestRedeemDecoder` | Decode calls so rules and the confirmation screen can read them. Undecodable calls are refused. |
 | `checkCalls(calls, decoders)` | Decodes a batch; refuses it whole when one call cannot be decoded. |
@@ -180,4 +196,4 @@ export default {
 | `securityHeaders({ hostOrigin, endpoints })` | All headers as an object. |
 | `headersFile({ hostOrigin, endpoints }, { appleAppSiteAssociation })` | The `_headers` file (Netlify / Cloudflare Pages). |
 
-`endpoints` must list every URL the signer calls (RPC, bundler, paymaster, backup): the policy's `connect-src` allows nothing else.
+`endpoints` must list every URL the signer calls (RPC, bundler, paymaster, backup): the policy's `connect-src` allows nothing else besides the signer's own origin.

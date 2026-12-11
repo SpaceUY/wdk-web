@@ -1,11 +1,29 @@
 {
   "name": "@space-uy/wdk-backup-http",
   "version": "0.3.0",
+  "description": "Seed source that keeps passkey-encrypted WDK seeds on your backend over HTTP.",
   "publishConfig": {
     "access": "public"
   },
   "type": "module",
   "license": "Apache-2.0",
+  "keywords": [
+    "wdk",
+    "tether",
+    "wallet",
+    "backup",
+    "self-custody",
+    "passkey"
+  ],
+  "homepage": "https://github.com/SpaceUY/wdk-web/tree/main/packages/wdk-backup-http#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/SpaceUY/wdk-web.git",
+    "directory": "packages/wdk-backup-http"
+  },
+  "bugs": {
+    "url": "https://github.com/SpaceUY/wdk-web/issues"
+  },
   "sideEffects": false,
   "files": [
     "dist",

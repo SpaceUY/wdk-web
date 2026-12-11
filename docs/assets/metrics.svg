@@ -21,7 +21,7 @@
   <text x="90" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">Vitest</text>
   <text x="270" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">21</text>
   <text x="270" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">e2e tests</text>
-  <text x="270" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">Playwright, real build</text>
+  <text x="270" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">Playwright, built signer</text>
   <text x="450" y="88" text-anchor="middle" fill="#14a373" font-size="30" font-weight="bold">6.7 kB</text>
   <text x="450" y="116" text-anchor="middle" fill="#7d8a9c" font-size="13" font-weight="normal">host bundle</text>
   <text x="450" y="136" text-anchor="middle" fill="#8b95a5" font-size="10.5" font-weight="normal">gzip, no WDK</text>

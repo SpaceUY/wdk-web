@@ -5,7 +5,7 @@
 [![runtime dependencies](https://img.shields.io/badge/runtime%20dependencies-0-14a373)](https://www.npmjs.com/package/@space-uy/wdk-web-passkey?activeTab=dependencies)
 [![part of wdk-web](https://img.shields.io/badge/part%20of-wdk--web-64748b)](https://github.com/SpaceUY/wdk-web)
 
-**The passkey half of [wdk-web](https://github.com/SpaceUY/wdk-web).** Passkey + PRF, the AES-256-GCM encrypted seed format and a local store for the encrypted seed, on Web Crypto and WebAuthn only. It runs in the signer page; your site never imports it. The root README explains [how the seed is kept](https://github.com/SpaceUY/wdk-web#how-the-seed-is-kept) and has the [known-answer test vector](https://github.com/SpaceUY/wdk-web#encrypted-seed-format).
+**The passkey half of [wdk-web](https://github.com/SpaceUY/wdk-web).** Passkey + PRF, the AES-256-GCM encrypted seed format and a local store for the encrypted seed, on Web Crypto, WebAuthn and IndexedDB only. It runs in the signer page; your site never imports it. The root README explains [how the seed is kept](https://github.com/SpaceUY/wdk-web#how-the-seed-is-kept) and has the [known-answer test vector](https://github.com/SpaceUY/wdk-web#encrypted-seed-format).
 
 ## Install
 

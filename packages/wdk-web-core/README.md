@@ -8,7 +8,7 @@
 
 ## Install
 
-Your site needs only the host SDK:
+Your site imports only the host SDK. The package still installs WDK as a dependency, for the signer entry; the host entry never imports it, so WDK does not reach your site's bundle.
 
 ```sh
 pnpm add @space-uy/wdk-web-core

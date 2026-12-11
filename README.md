@@ -64,12 +64,12 @@ We compared five designs and picked the only one that keeps WDK on web and mobil
 | Option | Why not, or why |
 |---|---|
 | 1. Keep a hosted wallet on the web | Two wallet stacks, and the vendor stays in the loop. |
-| 2. Web asks the phone app to approve | No seed on the web, but most web users have no app and every action waits for the phone. Kept as the fallback for browsers that cannot sign. |
+| 2. Web asks the phone app to approve | No seed on the web, but most web users have no app and every action waits for the phone. Kept as a fallback for browsers that cannot sign; the integrator builds it, this repository does not implement it. |
 | 3. Backend signs through an EIP-7702 delegation | One executor key that can move everyone's funds, a custom delegation contract to audit, a KMS or HSM, and rotating the key needs every user's signature. |
 | 4. The passkey owns the Safe directly | The safest on the web, but the web would not run WDK, gas is higher without a passkey precompile, and the user has no seed to take elsewhere. |
 | **5. WDK on the web, seed unlocked by a passkey** | **One model for web and app, no backend key that moves funds, standard WDK modules and no contract of our own, and the user can export the seed and leave.** |
 
-**ERC-4337 signed on the device, not EIP-7702 signed by a backend.** 4337 uses standard WDK modules and no contract of our own, so nothing new needs an audit, and the backend never holds power over user funds. The passkey does not decide between the two: it signs nothing itself. Its PRF output recreates the seed, and the seed gives an ordinary Ethereum key.
+**ERC-4337 signed on the device, not EIP-7702 signed by a backend.** 4337 uses standard WDK modules and no contract of our own, so nothing new needs an audit, and the backend never holds power over user funds. The passkey does not decide between the two: it signs nothing itself. Its PRF output is the key that decrypts the stored seed, and the seed gives an ordinary Ethereum key.
 
 What option 5 costs is written down in [The seed in memory](#the-seed-in-memory), [The signer's domain is permanent](#the-signers-domain-is-permanent) and [Before production](#before-production).
 
@@ -85,7 +85,7 @@ What option 5 costs is written down in [The seed in memory](#the-seed-in-memory)
     <td width="25%" valign="top">
       <strong>Signer runtime</strong><br><br>
       <a href="packages/wdk-web-core"><code>wdk-web-core/signer</code></a><br><br>
-      WDK, call decoders, rules, confirmation screens, plus the security headers and Vite plugin.
+      WDK, call decoders, rules and confirmation screens. Security headers and the Vite plugin come from <code>wdk-web-core/build</code>.
     </td>
     <td width="25%" valign="top">
       <strong>Passkey + seed</strong><br><br>
@@ -108,7 +108,7 @@ What option 5 costs is written down in [The seed in memory](#the-seed-in-memory)
 
 All three are published to npm under the `@space-uy` scope, Apache-2.0 like WDK; the tarballs attached to a GitHub release and this workspace work too. Two example apps show how they fit together:
 
-- [`apps/signer-example`](apps/signer-example): a signer page, configured with `VITE_*` variables. Its rules (what it may sign) are in one file, `src/policy.ts`.
+- [`apps/signer-example`](apps/signer-example): a signer page, configured with `VITE_*` variables. Its rules (which transactions it may send) are in one file, `src/policy.ts`.
 - [`apps/host-example`](apps/host-example): a site that creates a wallet, signs a message, sends an asset and shows the recovery phrase.
 
 ## What this adds to WDK
@@ -156,10 +156,10 @@ WDK has no browser support today. These packages are the missing piece for any t
 ## How a request flows
 
 <p align="center">
-  <img src="docs/assets/request-flow.svg" alt="Request flow for sending an asset: the signer decodes and checks the calls, shows its own confirmation, unlocks the seed with the passkey, signs and sends the UserOperation" width="900" />
+  <img src="docs/assets/request-flow.svg" alt="Request flow for sending an asset: the signer decodes the calls, shows its own confirmation, unlocks the seed with the passkey, applies your rules, signs and sends the UserOperation" width="900" />
 </p>
 
-The site only passes the request along. The signer decodes the calls and checks them against your rules before anything is shown, so a call it cannot read is refused. The user approves on the signer's own screen, which the site cannot change, and only then does the passkey release the secret that decrypts the seed. WDK signs, the signer disposes of it and sends the operation to the bundler. The first transaction also deploys the Safe.
+The site only passes the request along. Before anything is shown, the signer decodes every call: one call it cannot read refuses the whole batch, and with no rules configured every write is refused. The user approves on the signer's own screen, which the site cannot change, and only then does the passkey release the secret that decrypts the seed. WDK checks the calls against your rules, signs and sends the operation to the bundler, and the signer disposes of WDK right after. A call your rules refuse ends as `denied` at that step, after the user approved, so the confirmation screen can show a transfer the rules will still refuse. The first transaction also deploys the Safe.
 
 ## How the seed is kept
 

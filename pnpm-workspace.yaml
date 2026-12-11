@@ -6,8 +6,3 @@ minimumReleaseAge: 2880
 
 allowBuilds:
   esbuild: false # prebuilt binary in the platform package
-
-# Patched versions for `pnpm audit`. They apply to this workspace only, not to apps that install the packages.
-overrides:
-  'ws@>=8.0.0 <8.23.0': '^8.23.0' # GHSA-37g9-w4hg-h9qr, through ethers in WDK. Node only: ethers' browser build does not load ws.
-  'minimatch@>=11.0.6 <11.0.10': '^11.0.10' # GHSA-3924-r96c-gp9w, through eslint (dev only)

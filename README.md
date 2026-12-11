@@ -233,7 +233,7 @@ That's why the security headers matter: the real defense is that no script but t
 ## Project numbers
 
 <p align="center">
-  <img src="docs/assets/metrics.svg" alt="Project numbers: 1,206 unit tests, 21 e2e tests, 6.7 kB host bundle, 0 runtime dependencies in wdk-web-passkey, 0 known vulnerabilities in the workspace" width="900" />
+  <img src="docs/assets/metrics.svg" alt="Project numbers: 1,206 unit tests, 21 e2e tests, 6.7 kB host bundle and 0 runtime dependencies in wdk-web-passkey" width="900" />
 </p>
 
 | | How to reproduce |
@@ -241,7 +241,6 @@ That's why the security headers matter: the real defense is that no script but t
 | **1,206 unit tests** (core 1,000 · passkey 123 · backup-http 54 · signer example 29) | `pnpm test` |
 | **21 end-to-end tests** in Chromium with a virtual passkey, against the built signer with its production headers: create, sign, execute, reveal, cancel and the CSP | `pnpm e2e` |
 | **6.7 kB** gzip for the whole host example's JavaScript, SDK included, because the host entry never imports WDK (`packages/wdk-web-core/tests/client/no-imports.test.ts` enforces it). The signer bundles WDK and ethers: 303 kB gzip. | `pnpm build`, then `gzip -9c` on `apps/*/dist/assets/*.js` |
-| **0 known vulnerabilities** in this workspace. The overrides do not travel with the packages: an app that installs `@space-uy/wdk-web-core` still gets `ws` 8.21.0 through ethers, which its own audit flags (GHSA-37g9-w4hg-h9qr). It is Node-only and never reaches the signer's browser bundle; the app can add the same override. | `pnpm audit` |
 
 ## Quick start
 
@@ -275,7 +274,6 @@ From a fresh clone:
 5. `pnpm build`
 6. `pnpm check:agnostic`
 7. `pnpm e2e` (needs Playwright's Chromium: `pnpm --filter e2e exec playwright install chromium`)
-8. `pnpm audit`
 
 Every step passes. Stop the Quick start dev servers first: the e2e suite starts its own on the same ports, unless you set `SIGNER_PORT` and `HOST_PORT`. On a machine without Chromium's system libraries, install it with `playwright install --with-deps chromium`. The e2e suite builds the signer with the production headers and mocks the RPC, bundler and paymaster inside the browser, so it needs no network or funds.
 
@@ -339,19 +337,6 @@ Dev server only: `VITE_SIGNER_ORIGIN` (its public https origin when tunneled, e.
 ### Sharing the passkey with a native app
 
 On iOS, serve `/.well-known/apple-app-site-association` from the signer's domain with `{"webcredentials":{"apps":["<TeamID>.<bundle id>"]}}`, and list `webcredentials:<signer domain>` in the app's associated domains. Pass the same ids to `wdkSignerSecurity` as `appleAppIds` and it emits the file. Android uses `/.well-known/assetlinks.json`. The app then uses the same rp id and the same seed format to open the same seed.
-
-## Supply chain
-
-The signer runs with the seed in memory, so what gets installed matters as much as what we write. The workspace is set up with pnpm against compromised npm releases:
-
-| | |
-|---|---|
-| `minimumReleaseAge: 2880` | In `pnpm-workspace.yaml`. pnpm never installs a version published less than two days ago, which is usually enough for a hijacked release to be caught and pulled. |
-| `allowBuilds` | Dependencies run no install scripts unless listed. `esbuild` is listed as `false`: its prebuilt binary comes from the platform package. Approve a new one with `pnpm approve-builds` only when it really needs to build. |
-| Pinned WDK | `@tetherto/*` are exact versions. Each WDK update is reviewed and released on its own, because WDK is still in beta. |
-| Committed lockfile | `pnpm-lock.yaml` is committed; install with `pnpm install --frozen-lockfile` in CI. |
-| `overrides` | Patched versions for advisories that reach us through other packages (`ws` through ethers, `minimatch` through eslint), each with its advisory in a comment. They apply to this workspace only. |
-| `pnpm audit` · `pnpm outdated -r` | Run often, so updates never pile up for months. `pnpm outdated` already respects `minimumReleaseAge`. |
 
 ## Before production
 

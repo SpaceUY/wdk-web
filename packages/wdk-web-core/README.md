@@ -11,13 +11,13 @@
 Your site imports only the host SDK. The package still installs WDK as a dependency, for the signer entry; the host entry never imports it, so WDK does not reach your site's bundle.
 
 ```sh
-pnpm add @space-uy/wdk-web-core
+npm install @space-uy/wdk-web-core
 ```
 
 A signer page also installs the passkey package, an optional peer dependency (a site that only uses the host SDK does not need it):
 
 ```sh
-pnpm add @space-uy/wdk-web-core @space-uy/wdk-web-passkey
+npm install @space-uy/wdk-web-core @space-uy/wdk-web-passkey
 ```
 
 Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"`; the tarballs attached to a GitHub release work too.

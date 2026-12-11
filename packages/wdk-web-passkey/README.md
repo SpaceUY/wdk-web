@@ -10,7 +10,7 @@
 ## Install
 
 ```sh
-pnpm add @space-uy/wdk-web-passkey
+npm install @space-uy/wdk-web-passkey
 ```
 
 Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-passkey": "workspace:*"`; the tarballs attached to a GitHub release work too.

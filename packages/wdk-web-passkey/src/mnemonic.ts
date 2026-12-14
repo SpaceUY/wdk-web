@@ -2,7 +2,7 @@
 // seed, in memory only) and delete (drop the local encrypted copy). The mnemonic is returned to the
 // caller and never stored, logged or put in an error here.
 import type { EncryptedSeedStore } from './indexeddb-store.js'
-import { createPasskey, getPrfOutput } from './passkey.js'
+import { createPasskey, discardPasskey, getPrfOutput } from './passkey.js'
 import { decryptSeed, encryptSeed, prfSalt, type SeedFormat } from './seed-format.js'
 
 /**
@@ -25,19 +25,30 @@ export async function createMnemonic(input: {
     label: input.label,
     salt,
   })
-  const prfOutput =
-    created.prfOutputAtCreate ??
-    (await getPrfOutput({
-      rpId: input.rpId,
-      salt,
-      credentialId: created.credentialId,
-    }))
+  // From here on the passkey exists in the user's provider. If no seed comes out of this call
+  // (the provider gives no PRF output, the user cancels the follow-up prompt, or anything after
+  // it fails) nothing will ever use it, so it is dropped instead of left in their list.
   try {
-    const mnemonic = input.generate()
-    const encryptedSeed = await encryptSeed(mnemonic, prfOutput, input.format)
-    return { mnemonic, encryptedSeed }
-  } finally {
-    new Uint8Array(prfOutput).fill(0)
+    const prfOutput =
+      created.prfOutputAtCreate ??
+      (await getPrfOutput({
+        rpId: input.rpId,
+        salt,
+        credentialId: created.credentialId,
+      }))
+    try {
+      const mnemonic = input.generate()
+      const encryptedSeed = await encryptSeed(mnemonic, prfOutput, input.format)
+      return { mnemonic, encryptedSeed }
+    } finally {
+      new Uint8Array(prfOutput).fill(0)
+    }
+  } catch (error) {
+    await discardPasskey({
+      rpId: input.rpId,
+      credentialId: created.credentialId,
+    })
+    throw error
   }
 }
 

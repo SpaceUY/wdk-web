@@ -197,6 +197,84 @@ describe('createMnemonic', () => {
   })
 })
 
+const base64Url = (bytes: Uint8Array): string =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+describe('createMnemonic: a passkey that ends up with no wallet', () => {
+  const CREDENTIAL_ID_B64 = base64Url(CREDENTIAL_ID)
+
+  function stubSignal() {
+    const signal = vi.fn(async () => undefined)
+    vi.stubGlobal('PublicKeyCredential', { signalUnknownCredential: signal })
+    return signal
+  }
+
+  it('asks the provider to drop the passkey when the provider cannot give a PRF output', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: true })),
+      get: vi.fn().mockResolvedValue(credential({ enabled: true })),
+    })
+
+    await expect(
+      createMnemonic({ ...CREATE_INPUT, generate: () => PHRASE })
+    ).rejects.toMatchObject({ code: 'no-prf' })
+
+    expect(signal).toHaveBeenCalledWith({
+      rpId: 'signer.test',
+      credentialId: CREDENTIAL_ID_B64,
+    })
+  })
+
+  it('also drops it when the user cancels the follow-up prompt, since no wallet will be made', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: true })),
+      get: vi
+        .fn()
+        .mockRejectedValue(Object.assign(new Error('x'), { name: 'NotAllowedError' })),
+    })
+
+    await expect(
+      createMnemonic({ ...CREATE_INPUT, generate: () => PHRASE })
+    ).rejects.toBeInstanceOf(PasskeyError)
+
+    expect(signal).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops it when the phrase cannot be generated after the passkey was made', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(prfCredential(PRF_OUTPUT)),
+    })
+
+    await expect(
+      createMnemonic({
+        ...CREATE_INPUT,
+        generate: () => {
+          throw new Error('no entropy')
+        },
+      })
+    ).rejects.toThrow('no entropy')
+
+    expect(signal).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the passkey once the wallet material was made', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(prfCredential(PRF_OUTPUT)),
+    })
+
+    await createMnemonic({ ...CREATE_INPUT, generate: () => PHRASE })
+
+    expect(signal).not.toHaveBeenCalled()
+  })
+})
+
 describe('readMnemonic', () => {
   it('asks the passkey once and opens the encrypted seed', async () => {
     const { create, get } = stubCredentials({

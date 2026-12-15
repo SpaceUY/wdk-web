@@ -37,6 +37,7 @@ const phraseAgain = await decryptSeed(encrypted, prfOutput, format)
 | `detectPasskeySupport()` | `{ supported: true }` or `{ supported: false, reason }` with `reason` one of `no-webauthn`, `insecure-context`, `no-platform-authenticator`, `no-prf`. |
 | `createPasskey({ rpId, rpName, label, salt })` | Creates a discoverable passkey; returns `{ credentialId, prfOutputAtCreate? }` (Safari returns the PRF output at creation, Chrome does not). |
 | `getPrfOutput({ rpId, salt, credentialId? })` | One passkey prompt; returns the 32 PRF bytes. With `credentialId`, only that passkey is offered. |
+| `discardPasskey({ rpId, credentialId })` | Best effort, never throws: asks the provider to remove a passkey this app just made and cannot use (WebAuthn Signal API; browsers without it do nothing). `createPasskey` and `createMnemonic` call it themselves when no wallet comes out of the attempt. |
 
 Errors are `PasskeyError` with a `code`: `cancelled`, `not-allowed`, `already-exists`, `no-prf`, `unsupported`, `unknown`. The PRF output is never stored, and the browser's copy is zeroed after it is read.
 

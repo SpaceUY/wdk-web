@@ -11,7 +11,12 @@ export {
   seedFormatFromNamespace,
 } from './seed-format.js'
 export type { SeedFormat } from './seed-format.js'
-export { createPasskey, detectPasskeySupport, getPrfOutput } from './passkey.js'
+export {
+  createPasskey,
+  detectPasskeySupport,
+  discardPasskey,
+  getPrfOutput,
+} from './passkey.js'
 export type { SupportReport } from './passkey.js'
 export { createMnemonic, deleteMnemonic, readMnemonic } from './mnemonic.js'
 export { createIndexedDbSeedStore } from './indexeddb-store.js'

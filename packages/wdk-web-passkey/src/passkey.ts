@@ -126,6 +126,46 @@ export async function detectPasskeySupport(): Promise<SupportReport> {
   return { supported: true }
 }
 
+type SignalApi = {
+  signalUnknownCredential?: (options: {
+    rpId: string
+    credentialId: string
+  }) => Promise<void>
+}
+
+function toBase64Url(bytes: Uint8Array): string {
+  let binary = ''
+  for (const byte of bytes) binary += String.fromCharCode(byte)
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/**
+ * Tells the passkey provider that a passkey this app just made is not wanted: it has no wallet
+ * behind it (its provider could not give a PRF output, or a later step failed), so it would only
+ * sit in the user's list. Uses the WebAuthn Signal API (`signalUnknownCredential`), which most
+ * providers act on by removing the credential; browsers without it do nothing. Best effort: it
+ * never throws, and a provider that ignores it leaves the passkey for the user to remove.
+ *
+ * Only call it for a passkey created in this same operation, before any seed was returned: a
+ * passkey that protects a wallet must never be signalled away.
+ */
+export async function discardPasskey(input: {
+  rpId: string
+  credentialId: ArrayBuffer
+}): Promise<void> {
+  try {
+    const api = (
+      typeof PublicKeyCredential === 'undefined' ? undefined : PublicKeyCredential
+    ) as unknown as SignalApi | undefined
+    await api?.signalUnknownCredential?.({
+      rpId: input.rpId,
+      credentialId: toBase64Url(new Uint8Array(input.credentialId)),
+    })
+  } catch {
+    // Nothing more can be done: the user can remove the passkey in their provider.
+  }
+}
+
 /**
  * `salt`: the PRF input (prfSalt). `rpName`: the app name the OS shows next to the passkey.
  * Safari returns the PRF output at creation; Chrome only on a later get(), so
@@ -171,6 +211,10 @@ export async function createPasskey(input: {
   const credentialId = copyOf((credential as PublicKeyCredential).rawId)
   if (prf?.enabled === false || !credentialId || credentialId.byteLength === 0) {
     if (prfOutputAtCreate) new Uint8Array(prfOutputAtCreate).fill(0)
+    // The provider already saved this passkey, and it can never protect a wallet.
+    if (credentialId && credentialId.byteLength > 0) {
+      await discardPasskey({ rpId: input.rpId, credentialId })
+    }
     throw new PasskeyError(prf?.enabled === false ? 'no-prf' : 'unknown')
   }
   return prfOutputAtCreate

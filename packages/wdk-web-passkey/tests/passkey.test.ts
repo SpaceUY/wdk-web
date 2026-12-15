@@ -530,3 +530,87 @@ describe('detectPasskeySupport', () => {
     await expect(detectPasskeySupport()).resolves.toEqual({ supported: true })
   })
 })
+
+const base64Url = (bytes: Uint8Array): string =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '')
+
+describe('discarding a passkey that cannot be used', () => {
+  const credentialIdB64 = base64Url(credentialIdBytes)
+
+  function stubSignal(impl?: () => Promise<void>) {
+    const signal = vi.fn(impl ?? (async () => undefined))
+    vi.stubGlobal('PublicKeyCredential', { signalUnknownCredential: signal })
+    return signal
+  }
+
+  it('asks the provider to drop the passkey it just made when the provider has no PRF', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: false })),
+    })
+
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'no-prf',
+    })
+
+    expect(signal).toHaveBeenCalledTimes(1)
+    expect(signal).toHaveBeenCalledWith({
+      rpId: 'signer.test',
+      credentialId: credentialIdB64,
+    })
+  })
+
+  it('still reports no-prf when the browser has no signal API', async () => {
+    vi.stubGlobal('PublicKeyCredential', {})
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: false })),
+    })
+
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'no-prf',
+    })
+  })
+
+  it('still reports no-prf when the signal call fails', async () => {
+    stubSignal(async () => {
+      throw new Error('signal failed')
+    })
+    stubCredentials({
+      create: vi.fn().mockResolvedValue(credential({ enabled: false })),
+    })
+
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'no-prf',
+    })
+  })
+
+  it('keeps a passkey that works', async () => {
+    const signal = stubSignal()
+    stubCredentials({
+      create: vi
+        .fn()
+        .mockResolvedValue(
+          credential({ enabled: true, results: { first: prfBytes.slice().buffer } })
+        ),
+    })
+
+    await createPasskey(CREATE_INPUT)
+
+    expect(signal).not.toHaveBeenCalled()
+  })
+
+  it('has nothing to discard when creation itself failed', async () => {
+    const signal = stubSignal()
+    stubCredentials({ create: vi.fn().mockResolvedValue(null) })
+
+    await expect(createPasskey(CREATE_INPUT)).rejects.toMatchObject({
+      code: 'unknown',
+    })
+
+    expect(signal).not.toHaveBeenCalled()
+  })
+})
+

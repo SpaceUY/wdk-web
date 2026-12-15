@@ -1,6 +1,6 @@
 {
   "name": "@space-uy/wdk-backup-http",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Seed source that keeps passkey-encrypted WDK seeds on your backend over HTTP.",
   "publishConfig": {
     "access": "public"

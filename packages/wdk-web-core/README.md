@@ -20,7 +20,7 @@ A signer page also installs the passkey package, an optional peer dependency (a 
 npm install @space-uy/wdk-web-core @space-uy/wdk-web-passkey
 ```
 
-Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"`; the tarballs attached to a GitHub release work too.
+Version 0.3.1. Inside this monorepo use `"@space-uy/wdk-web-core": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 | Entry | For | Imports |
 |---|---|---|

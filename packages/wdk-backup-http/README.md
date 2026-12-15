@@ -14,7 +14,7 @@
 npm install @space-uy/wdk-backup-http @space-uy/wdk-web-core @space-uy/wdk-web-passkey
 ```
 
-`@space-uy/wdk-web-passkey` is there for `createIndexedDbSeedStore`, the device cache in the example below. Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-backup-http": "workspace:*"`; the tarballs attached to a GitHub release work too.
+`@space-uy/wdk-web-passkey` is there for `createIndexedDbSeedStore`, the device cache in the example below. Version 0.3.1. Inside this monorepo use `"@space-uy/wdk-backup-http": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 ## Use
 

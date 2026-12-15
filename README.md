@@ -102,9 +102,9 @@ What option 5 costs is written down in [The seed in memory](#the-seed-in-memory)
 
 | Package | npm | What it is |
 |---|---|---|
-| [`@space-uy/wdk-web-core`](packages/wdk-web-core) | [0.3.0](https://www.npmjs.com/package/@space-uy/wdk-web-core) | The host SDK (`createWdkWeb`), the host ↔ signer message protocol, the signer runtime (`@space-uy/wdk-web-core/signer`) and the security headers and Vite plugin (`@space-uy/wdk-web-core/build`). |
-| [`@space-uy/wdk-web-passkey`](packages/wdk-web-passkey) | [0.3.0](https://www.npmjs.com/package/@space-uy/wdk-web-passkey) | Passkey + PRF, the encrypted seed format and a local IndexedDB store. No runtime dependencies. |
-| [`@space-uy/wdk-backup-http`](packages/wdk-backup-http) | [0.3.0](https://www.npmjs.com/package/@space-uy/wdk-backup-http) | A seed source that keeps encrypted seeds on your backend over HTTP. Depends on core for types only. |
+| [`@space-uy/wdk-web-core`](packages/wdk-web-core) | [0.3.1](https://www.npmjs.com/package/@space-uy/wdk-web-core) | The host SDK (`createWdkWeb`), the host ↔ signer message protocol, the signer runtime (`@space-uy/wdk-web-core/signer`) and the security headers and Vite plugin (`@space-uy/wdk-web-core/build`). |
+| [`@space-uy/wdk-web-passkey`](packages/wdk-web-passkey) | [0.3.1](https://www.npmjs.com/package/@space-uy/wdk-web-passkey) | Passkey + PRF, the encrypted seed format and a local IndexedDB store. No runtime dependencies. |
+| [`@space-uy/wdk-backup-http`](packages/wdk-backup-http) | [0.3.1](https://www.npmjs.com/package/@space-uy/wdk-backup-http) | A seed source that keeps encrypted seeds on your backend over HTTP. Depends on core for types only. |
 
 All three are published to npm under the `@space-uy` scope, Apache-2.0 like WDK; the tarballs attached to a GitHub release and this workspace work too. Two example apps show how they fit together:
 

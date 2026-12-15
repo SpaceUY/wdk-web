@@ -13,7 +13,7 @@
 npm install @space-uy/wdk-web-passkey
 ```
 
-Version 0.3.0. Inside this monorepo use `"@space-uy/wdk-web-passkey": "workspace:*"`; the tarballs attached to a GitHub release work too.
+Version 0.3.1. Inside this monorepo use `"@space-uy/wdk-web-passkey": "workspace:*"`; the tarballs attached to a GitHub release work too.
 
 ## Seed format
 
